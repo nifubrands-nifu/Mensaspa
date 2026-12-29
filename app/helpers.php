@@ -19,16 +19,30 @@ if (! function_exists('money')) {
     }
 }
 
-if (! function_exists('branding_asset_url')) {
-    /** Resolve stored branding paths consistently for public portals and receipts. */
-    function branding_asset_url(?string $path, ?string $fallback = null): ?string
+if (! function_exists('brand_image_url')) {
+    /** Normalize uploaded branding paths, including PNG files, to a browser URL. */
+    function brand_image_url(mixed $value, ?string $fallback = null): ?string
     {
-        $path = trim((string) $path);
-        if ($path === '') $path = trim((string) $fallback);
-        if ($path === '') return null;
-        if (preg_match('~^(https?://|data:)~i', $path)) return $path;
-        if (str_starts_with($path, '/')) return $path;
-        if (str_starts_with($path, 'storage/')) return '/'.$path;
-        return '/storage/'.ltrim($path, '/');
+        $path = trim((string) ($value ?? ''));
+        if ($path === '') return $fallback;
+        if (preg_match('~^(https?://|data:image/)~i', $path)) return $path;
+        if (str_starts_with($path, 'storage/')) return asset('/'.$path);
+        if (str_starts_with($path, '/storage/')) return url($path);
+        if (str_starts_with($path, '/')) return url($path);
+        return asset('/storage/'.ltrim($path, '/'));
+    }
+}
+
+if (! function_exists('brand_image_url')) {
+    /** Normalize uploaded branding paths, including PNG files, to a browser URL. */
+    function brand_image_url(mixed $value, ?string $fallback = null): ?string
+    {
+        $path = trim((string) ($value ?? ''));
+        if ($path === '') return $fallback;
+        if (preg_match('~^(https?://|data:image/)~i', $path)) return $path;
+        if (str_starts_with($path, 'storage/')) return asset('/'.$path);
+        if (str_starts_with($path, '/storage/')) return url($path);
+        if (str_starts_with($path, '/')) return url($path);
+        return asset('/storage/'.ltrim($path, '/'));
     }
 }

@@ -11,7 +11,7 @@
     'Purchasing' => [['admin.purchasing','Purchase orders','purchasing.view'],['admin.purchasing.reorder','Reorder suggestions','purchasing.view'],['admin.purchasing.direct','Receive goods','purchasing.receive'],['admin.purchasing.bills','Supplier bills','purchasing.view']],
     'Stock' => [['admin.inventory','Inventory','inventory.manage'],['admin.stocktake','Stock counts','stock.take'],['admin.resource.index:products','Products','inventory.manage'],['admin.resource.index:suppliers','Suppliers','inventory.manage']],
     'Loyalty' => [['admin.loyalty','Programme','loyalty.manage'],['admin.resource.index:loyalty-tiers','Tiers','loyalty.manage']],
-    'Tools' => [['admin.settings','Portal branding','settings.manage'],['admin.printers','Printer Setup','settings.manage'],['admin.receipt-template','Receipt Template Editor','settings.manage'],['admin.devices.attendance','Time attendance devices','attendance.manage']],
+    'Tools' => [['admin.settings','Portal branding','settings.manage'],['admin.devices.printers','Printer Setup','settings.manage'],['admin.devices.attendance','Time attendance devices','attendance.manage']],
     'System' => [['admin.settings','Settings','settings.manage'],['admin.payments','Payments','payments.configure'],['admin.etims','KRA eTIMS','etims.view'],['admin.payment-log','Payment log','payments.configure'],['admin.mpesa','M-Pesa paybill payments','mpesa.reconcile'],['admin.access','Access and roles','roles.manage'],['admin.devices','Paired devices','devices.manage'],['admin.audit','Audit trail','audit.view'],['admin.help','Help',null]],
   ];
 @endphp

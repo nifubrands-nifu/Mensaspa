@@ -1,48 +1,54 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $o->number }}</title><link rel="stylesheet" href="/css/spa.css"></head>
-<body style="background:#eef2f6">
-<div class="rcpt mensaspa-receipt" style="width:{{ setting('receipt_paper_width', '80') }}mm;max-width:100%;font-family:Arial,Helvetica,sans-serif">
-<style>.mensaspa-receipt{box-sizing:border-box;padding:5mm 4mm;background:#fff;color:#172033;border:1px solid #e2e8f0;box-shadow:0 8px 30px #10243b12;font-size:12px;line-height:1.45}.mensaspa-receipt h2{font-size:19px;letter-spacing:.2px;margin:7px 0 3px}.mensaspa-receipt hr{border:0;border-top:1px dashed #9aa6b2;margin:10px 0}.mensaspa-receipt .l{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin:4px 0}.mensaspa-receipt .l span:last-child{text-align:right;white-space:nowrap}.mensaspa-receipt .c{text-align:center}.mensaspa-receipt .muted{color:#667085;font-size:11px}.mensaspa-receipt .receipt-head{text-align:{{ in_array(setting('receipt_header_alignment','center'), ['left','center','right']) ? setting('receipt_header_alignment','center') : 'center' }};}</style>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $o->number }} · {{ setting('business_name', 'MensaSpa') }}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef1f4;color:#111;font:13px/1.38 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.receipt{width:{{ (int)setting('receipt_paper_width','80') }}mm;max-width:100%;margin:22px auto;background:#fff;padding:7mm 5mm;box-shadow:0 1px 8px #0001}.brand{text-align:center;margin:0 0 18px}.brand img{display:block;max-width:42mm;max-height:20mm;object-fit:contain;margin:0 auto 5px}.brand h1{font:700 21px/1.2 Arial,sans-serif;margin:0}.center{text-align:center}.muted{color:#666}.rule{border:0;border-top:1px dashed #999;margin:11px 0}.row{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.row>span:last-child{text-align:right;white-space:nowrap}.item{margin:8px 0}.item-name{overflow-wrap:anywhere}.total{font-weight:800;font-size:16px}.qr-section{text-align:center;margin:10px 0}.qr-section svg{display:block;width:34mm;height:34mm;max-width:100%;margin:7px auto}.qr-label{font-weight:700}.qr-url{font-size:9px;overflow-wrap:anywhere}.footer{text-align:center;margin-top:12px}.actions{display:flex;justify-content:center;gap:8px;margin:15px auto}.actions button{border:1px solid #ddd;border-radius:8px;padding:10px 16px;background:#fff;font-weight:700}.actions .primary{background:#17243a;color:#fff}@media print{body{background:#fff}.receipt{margin:0;padding:3mm 3mm;width:{{ (int)setting('receipt_paper_width','80') }}mm;max-width:none;box-shadow:none}.actions{display:none}@page{size:{{ (int)setting('receipt_paper_width','80') }}mm auto;margin:0}}
+</style></head><body>
 @php
-$receiptTemplate = trim((string) setting('receipt_template', ''));
-$receiptCustom = strtr($receiptTemplate, ['{spa}' => (string) setting('business_name'), '{address}' => (string) setting('business_address'), '{phone}' => (string) setting('business_phone'), '{order}' => (string) $o->number, '{date}' => ($o->closed_at ?? $o->opened_at)->format('d M Y H:i'), '{total}' => money($o->payableCents()), '{footer}' => (string) setting('receipt_footer')]);
+$logo = brand_image_url(setting('spa_logo') ?: setting('booking_brand_logo'));
+$when = $o->closed_at ?? $o->opened_at;
 @endphp
-<div class="receipt-head">
-@if(setting('receipt_show_logo', true) && setting('spa_logo'))<div class="c"><img src="{{ branding_asset_url(setting('spa_logo')) }}" style="max-width:150px;max-height:70px" alt="Spa logo"></div>@endif
-</div>
-@if($receiptTemplate !== '')<pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0">{{ $receiptCustom }}</pre>@else
-  <h2>{{ setting('business_name') }}</h2>
-  <div class="c">{{ setting('business_address') }}<br>{{ setting('business_phone') }}@if(setting('receipt_show_tax_pin', true) && setting('tax_pin'))<br>PIN {{ setting('tax_pin') }}@endif</div><hr>
-  <div class="l"><span>{{ $o->status === 'paid' ? 'RECEIPT' : 'BILL (not paid)' }} {{ $o->number }}</span></div>
-  <div class="l"><span>{{ ($o->closed_at ?? $o->opened_at)->format('d M Y H:i') }}</span><span>{{ $o->cashier?->name }}</span></div>
-  @if($o->customer)<div>Client: {{ $o->customer->name }}</div>@endif<hr>
+<main class="receipt" id="receipt">
+  <header class="brand">
+    @if(setting('receipt_show_logo', true) && $logo)<img src="{{ $logo }}" alt="{{ setting('business_name','MensaSpa') }} logo" onerror="this.style.display='none'">@endif
+    <h1>{{ setting('business_name','MensaSpa') }}</h1>
+    @if(setting('business_address'))<div>{{ setting('business_address') }}</div>@endif
+    @if(setting('business_phone'))<div>{{ setting('business_phone') }}</div>@endif
+    @if(setting('tax_pin'))<div>PIN {{ setting('tax_pin') }}</div>@endif
+  </header>
+  <hr class="rule">
+  <div class="row"><span>{{ $o->status === 'paid' ? 'RECEIPT' : 'BILL (not paid)' }} {{ $o->number }}</span><span>{{ $when?->format('d M Y H:i') }}</span></div>
+  <div class="row"><span>Client: {{ $o->customer?->name ?? 'Walk-in' }}</span><span>{{ $o->cashier?->name }}</span></div>
+  <hr class="rule">
   @foreach($o->items as $i)
-    <div class="l"><span>{{ $i->qty }}× {{ $i->name }}{{ $i->variant_name ? ' ('.$i->variant_name.')' : '' }}</span><span>{{ money($i->unit_price_cents * $i->qty) }}</span></div>
-    @if($i->staff)<div class="muted">  by {{ $i->staff->name }}</div>@endif
-    @if($i->discount_cents)<div class="l"><span>  discount</span><span>-{{ money($i->discount_cents) }}</span></div>@endif
-  @endforeach<hr>
-  <div class="l"><span>Subtotal</span><span>{{ money($o->subtotal_cents) }}</span></div>
-  @if($o->discount_cents)<div class="l"><span>Discounts</span><span>-{{ money($o->discount_cents) }}</span></div>@endif
-  @if($o->service_charge_cents)<div class="l"><span>Service charge</span><span>{{ money($o->service_charge_cents) }}</span></div>@endif
-  @if($o->tax_cents)<div class="l"><span>{{ setting('tax_inclusive') ? 'Includes ' : '' }}{{ setting('tax_label') }}</span><span>{{ money($o->tax_cents) }}</span></div>@endif
-  @if($o->rounding_cents)<div class="l"><span>Rounding</span><span>{{ money($o->rounding_cents) }}</span></div>@endif
-  @if($o->tip_cents)<div class="l"><span>Tip</span><span>{{ money($o->tip_cents) }}</span></div>@endif
-  <div class="l" style="font-size:15px;font-weight:700"><span>TOTAL</span><span>{{ money($o->payableCents()) }}</span></div><hr>
-  @foreach($o->payments->where('status','succeeded') as $pay)
-    <div class="l"><span>{{ ucfirst($pay->provider) }}{{ $pay->receipt ? ' '.$pay->receipt : '' }}</span><span>{{ money($pay->amount_cents) }}</span></div>
-    @if($pay->change_cents)<div class="l"><span>Change</span><span>{{ money($pay->change_cents) }}</span></div>@endif
+    <div class="item"><div class="row"><span class="item-name">{{ $i->qty }}× {{ $i->name }}{{ $i->variant_name ? ' ('.$i->variant_name.')' : '' }}</span><span>{{ money($i->unit_price_cents * $i->qty) }}</span></div>
+    @if($i->staff)<div class="muted">by {{ $i->staff->name }}</div>@endif
+    @if($i->discount_cents)<div class="row muted"><span>Discount</span><span>-{{ money($i->discount_cents) }}</span></div>@endif</div>
   @endforeach
-  @if($o->points_earned)<hr><div class="c">Points earned: {{ $o->points_earned }}@if($o->customer) · Balance {{ $o->customer->points_balance }}@endif</div>@endif
-  @if($etims)<hr><div class="c">KRA eTIMS {{ $etims->status === 'sent' ? '' : '(sending...)' }}</div>
-    @if($etims->status === 'sent')<div class="l"><span>Receipt no.</span><span>{{ $etims->rcpt_no }}</span></div><div class="l"><span>Control unit</span><span>{{ $etims->sdc_id }}</span></div><div class="l"><span>Internal data</span><span style="word-break:break-all;text-align:right">{{ $etims->intrl_data }}</span></div><div class="l"><span>Signature</span><span style="word-break:break-all;text-align:right">{{ $etims->rcpt_sign }}</span></div>@if($qr)<div style="display:flex;justify-content:center;margin-top:8px">{!! $qr !!}</div>@endif @endif @endif
-  @if($o->status === 'paid' && setting('feedback_enabled', true))<hr><div class="c">Rate your visit<br>@if($fbQr)<div style="display:flex;justify-content:center;margin:6px 0">{!! $fbQr !!}</div>@endif<span style="font-size:10px;word-break:break-all">{{ $fbUrl }}</span></div>@endif
-  <hr><div class="c">{{ setting('receipt_footer') }}</div>
-@endif
-  <div class="noprint c" style="margin-top:14px"><button class="btn" onclick="window.print()">Manual print</button><form method="post" action="{{ route('receipt.print',$o) }}" style="display:inline">@csrf<button class="btn primary">Send to default receipt printer</button></form></div>
-</div>
-@if(setting('receipt_auto_print', true) && $o->status === 'paid' && $defaultReceiptPrinter && in_array($defaultReceiptPrinter->driver, ['windows_spooler','mac_spooler']))
-<script>
-(()=>{const key='mensaspa-auto-receipt-{{ $o->id }}';if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');const printer=@json($defaultReceiptPrinter->configuration['printer_name'] ?? '');if(!printer)return;const text=@json(trim(implode("\n", array_filter([setting('business_name','MensaSpa'),setting('business_address',''),setting('business_phone',''),'RECEIPT '.$o->number,($o->closed_at ?? $o->opened_at)->format('d M Y H:i'),...$o->items->map(fn($i)=>$i->qty.' x '.$i->name.'  '.money($i->unit_price_cents*$i->qty))->all(),'TOTAL '.money($o->payableCents()),...$o->payments->where('status','succeeded')->map(fn($p)=>ucfirst($p->provider).' '.money($p->amount_cents))->all(),setting('receipt_footer','Thank you for visiting.')]))));fetch('http://127.0.0.1:17891/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({printer_name:printer,content:text})}).then(r=>r.json()).then(d=>{if(!d.ok)throw new Error(d.error||'Print failed');}).catch(e=>console.warn('MensaSpa automatic receipt printing unavailable:',e));})();
-</script>
-@endif
-@if(request('print'))<script>window.onload=()=>window.print()</script>@endif
+  <hr class="rule">
+  <div class="row"><span>Subtotal</span><span>{{ money($o->subtotal_cents) }}</span></div>
+  @if($o->discount_cents)<div class="row"><span>Discounts</span><span>-{{ money($o->discount_cents) }}</span></div>@endif
+  @if($o->service_charge_cents)<div class="row"><span>Service charge</span><span>{{ money($o->service_charge_cents) }}</span></div>@endif
+  @if($o->tax_cents)<div class="row"><span>{{ setting('tax_inclusive') ? 'Includes ' : '' }}{{ setting('tax_label','VAT') }}</span><span>{{ money($o->tax_cents) }}</span></div>@endif
+  @if($o->rounding_cents)<div class="row"><span>Rounding</span><span>{{ money($o->rounding_cents) }}</span></div>@endif
+  @if($o->tip_cents)<div class="row"><span>Tip</span><span>{{ money($o->tip_cents) }}</span></div>@endif
+  <div class="row total"><span>TOTAL</span><span>{{ money($o->payableCents()) }}</span></div>
+  <hr class="rule">
+  @foreach($o->payments->where('status','succeeded') as $pay)
+    <div class="row"><span>{{ ucfirst($pay->provider) }}{{ $pay->receipt ? ' '.$pay->receipt : '' }}</span><span>{{ money($pay->amount_cents) }}</span></div>
+    @if($pay->change_cents)<div class="row"><span>Change</span><span>{{ money($pay->change_cents) }}</span></div>@endif
+  @endforeach
+  @if($o->points_earned)<hr class="rule"><div class="center">Points earned: {{ $o->points_earned }}@if($o->customer) · Balance {{ $o->customer->points_balance }}@endif</div>@endif
+  @if(setting('receipt_show_etims_qr', true) && $etims && $etims->status === 'sent')
+    <hr class="rule"><section class="qr-section"><div class="qr-label">KRA eTIMS TAX RECEIPT</div>
+      <div>Receipt no. {{ $etims->rcpt_no }}</div><div>Control unit {{ $etims->sdc_id }}</div>
+      @if($qr){!! $qr !!}@else<div class="qr-url">{{ $etims->qr_url }}</div>@endif
+    </section>
+  @endif
+  @if(setting('receipt_show_feedback_qr', true) && $o->status === 'paid' && setting('feedback_enabled',true))
+    <hr class="rule"><section class="qr-section"><div class="qr-label">Rate your visit</div>@if($fbQr){!! $fbQr !!}@endif<div class="qr-url">{{ $fbUrl }}</div></section>
+  @endif
+  <hr class="rule"><div class="footer">{{ setting('receipt_footer') ?: 'Thank you. See you soon.' }}</div>
+</main>
+<div class="actions"><button type="button" onclick="window.print()">Browser print</button><form id="directReceiptPrint" method="post" action="{{ route('receipt.print',$o) }}">@csrf<button class="primary" type="submit">Send to configured printer</button></form></div>
+@if(!empty($autoPrint))<script>window.addEventListener('load',()=>{document.getElementById('directReceiptPrint')?.requestSubmit()});</script>@endif
 </body></html>

@@ -14,9 +14,9 @@ This optional workstation helper lets the Printer Setup page discover printers i
 4. Keep the bridge window open while using printer discovery/testing.
 5. In **Admin → Tools → Printer Setup**, choose **Windows spooler**, click **Discover installed Windows printers**, select the printer, and save.
 
-The bridge binds only to `127.0.0.1` and rejects browser requests whose Origin does not exactly match the configured origin. It exposes printer listing, test-document and bounded plain-text receipt operations; it does not accept arbitrary shell commands or execute submitted content.
+The bridge binds only to `127.0.0.1` and rejects browser requests whose Origin does not exactly match the configured origin. It exposes only printer listing and a test-document operation; it does not accept arbitrary shell commands or arbitrary print content.
 
-A successful test or print response means the job was submitted to the Windows spooler. It does not prove that paper physically emerged from the printer.
+A successful test response means the job was submitted to the Windows spooler. It does not prove that paper physically emerged from the printer.
 
 
 ## Troubleshooting
@@ -25,5 +25,3 @@ A successful test or print response means the job was submitted to the Windows s
 - Open `http://127.0.0.1:17891/printers` directly in the same browser to check whether the service is listening. A direct navigation may return an origin warning because it has no `Origin` header; the meaningful test is the Discover button from MensaSpa.
 - If the bridge reports that the port is already in use, close the old bridge window before starting it again.
 - In the Laravel project directory run `php artisan optimize:clear` and `php artisan route:list --path=admin/devices/printers` after updating files.
-
-For a receipt with the MensaSpa logo and full visual layout, use Browser print on the receipt page. The bridge's plain-text job does not rasterize the logo.

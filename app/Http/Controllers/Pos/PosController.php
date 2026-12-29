@@ -90,36 +90,108 @@ class PosController extends Controller
     }
 
 
-    /** Dispatch a receipt to the configured default receipt printer. */
+    /** Dispatch the complete receipt, including logo and all QR codes, to the configured network ESC/POS printer. */
     public function printReceipt(Order $order, PrinterDriverRegistry $registry)
     {
         $printer = PrinterDevice::where('active', true)->where('is_default', true)->where('category', 'receipt')->first();
-        if (! $printer) {
-            return back()->with('error', 'No active default receipt printer is configured. Use the browser Print option instead.');
-        }
+        if (! $printer) return back()->with('error', 'No active default receipt printer is configured.');
+
         try {
-            $order->load('items', 'payments');
-            $lines = [setting('business_name', 'MensaSpa'), setting('business_address', ''), setting('business_phone', ''), '--------------------------------', ($order->status === 'paid' ? 'RECEIPT ' : 'BILL ').$order->number, ($order->closed_at ?? $order->opened_at)->format('d M Y H:i'), '--------------------------------'];
+            $order->load('items.staff', 'customer', 'payments', 'cashier', 'etimsInvoices');
+            $payload = "\x1B@"."\x1Ba\x01";
+            if (setting('receipt_show_logo', true)) $payload .= $this->receiptLogoRaster();
+            $payload .= (string) setting('business_name', 'MensaSpa')."\n";
+            foreach (['business_address', 'business_phone'] as $key) if (setting($key)) $payload .= setting($key)."\n";
+            if (setting('tax_pin')) $payload .= 'PIN '.setting('tax_pin')."\n";
+            $payload .= "--------------------------------\n\x1Ba\x00";
+            $payload .= ($order->status === 'paid' ? 'RECEIPT ' : 'BILL (not paid) ').$order->number."\n";
+            $payload .= ($order->closed_at ?? $order->opened_at)->format('d M Y H:i')."\n";
+            $payload .= 'Client: '.($order->customer?->name ?? 'Walk-in')."\n";
+            if ($order->cashier?->name) $payload .= 'Cashier: '.$order->cashier->name."\n";
+            $payload .= "--------------------------------\n";
             foreach ($order->items as $item) {
-                $lines[] = substr($item->qty.' x '.$item->name, 0, 42);
-                $lines[] = '  '.money((int) $item->unit_price_cents * (float) $item->qty);
+                $payload .= $item->qty.'x '.$item->name.($item->variant_name ? ' ('.$item->variant_name.')' : '')."\n";
+                $payload .= '  '.money((int) $item->unit_price_cents * (float) $item->qty)."\n";
+                if ($item->staff?->name) $payload .= '  by '.$item->staff->name."\n";
+                if ($item->discount_cents) $payload .= '  Discount: -'.money($item->discount_cents)."\n";
             }
-            $lines[] = '--------------------------------';
-            $lines[] = 'Subtotal: '.money($order->subtotal_cents);
-            if ($order->discount_cents) $lines[] = 'Discount: -'.money($order->discount_cents);
-            if ($order->service_charge_cents) $lines[] = 'Service: '.money($order->service_charge_cents);
-            if ($order->tax_cents) $lines[] = setting('tax_label', 'Tax').': '.money($order->tax_cents);
-            $lines[] = 'TOTAL: '.money($order->payableCents());
-            $lines[] = '--------------------------------';
-            foreach ($order->payments->where('status', 'succeeded') as $payment) $lines[] = ucfirst($payment->provider).': '.money($payment->amount_cents);
-            $lines[] = setting('receipt_footer', 'Thank you for visiting.');
-            $result = $registry->resolve($printer)->print($printer, implode("\n", array_filter($lines, fn ($line) => $line !== null && $line !== '')) . "\n\n\n");
-            $printer->update(['status' => $result['status'], 'last_test_result' => 'dispatched', 'last_test_message' => 'Receipt '.$order->number.' dispatched; physical output is not confirmed.']);
-            return back()->with('status', 'Receipt dispatched to '.$printer->name.'. Physical output is not confirmed by the printer protocol.');
+            $payload .= "--------------------------------\n";
+            $payload .= 'Subtotal: '.money($order->subtotal_cents)."\n";
+            if ($order->discount_cents) $payload .= 'Discount: -'.money($order->discount_cents)."\n";
+            if ($order->service_charge_cents) $payload .= 'Service: '.money($order->service_charge_cents)."\n";
+            if ($order->tax_cents) $payload .= setting('tax_label', 'VAT').': '.money($order->tax_cents)."\n";
+            if ($order->rounding_cents) $payload .= 'Rounding: '.money($order->rounding_cents)."\n";
+            if ($order->tip_cents) $payload .= 'Tip: '.money($order->tip_cents)."\n";
+            $payload .= "\x1B!\x08TOTAL: ".money($order->payableCents())."\x1B!\x00\n";
+            $payload .= "--------------------------------\n";
+            foreach ($order->payments->where('status', 'succeeded') as $payment) {
+                $payload .= ucfirst($payment->provider).($payment->receipt ? ' '.$payment->receipt : '').': '.money($payment->amount_cents)."\n";
+                if ($payment->change_cents) $payload .= 'Change: '.money($payment->change_cents)."\n";
+            }
+            if ($order->points_earned) $payload .= 'Points earned: '.$order->points_earned.($order->customer ? ' | Balance '.$order->customer->points_balance : '')."\n";
+
+            $etims = $order->etimsInvoices->where('type', 'S')->where('status', 'sent')->first();
+            if (setting('receipt_show_etims_qr', true) && $etims && $etims->qr_url) {
+                $payload .= "\n\x1Ba\x01KRA eTIMS TAX RECEIPT\n";
+                $payload .= 'Receipt no. '.$etims->rcpt_no."\nControl unit: ".$etims->sdc_id."\n";
+                $payload .= $this->escPosQr((string) $etims->qr_url);
+                $payload .= "\n";
+            }
+            if (setting('receipt_show_feedback_qr', true) && $order->status === 'paid' && setting('feedback_enabled', true)) {
+                $payload .= "\n\x1Ba\x01Rate your visit\n";
+                $payload .= $this->escPosQr($order->feedbackUrl());
+                $payload .= "\n";
+            }
+            $payload .= "\n\x1Ba\x01".(string) setting('receipt_footer', 'Thank you. See you soon.')."\n\n\n\x1Ba\x00";
+            if (! empty($printer->configuration['cut'])) $payload .= "\x1DVA0";
+
+            $result = $registry->resolve($printer)->print($printer, $payload);
+            $printer->update(['status' => $result['status'], 'last_test_result' => 'dispatched', 'last_test_message' => 'Complete receipt '.$order->number.' dispatched with supported QR codes.']);
+            return back()->with('status', 'Receipt dispatched to '.$printer->name.'.');
         } catch (\Throwable $e) {
             $printer->update(['status' => 'error', 'last_test_result' => 'failed', 'last_test_message' => $e->getMessage()]);
-            return back()->with('error', $e->getMessage());
+            return back()->with('error', 'Receipt printing failed: '.$e->getMessage());
         }
+    }
+
+    /** ESC/POS native QR command; keeps eTIMS and review codes sharp on thermal printers. */
+    private function escPosQr(string $value): string
+    {
+        $data = trim($value);
+        $len = strlen($data) + 3;
+        return "\x1D\x28\x6B\x04\x00\x31\x41\x32\x00" // model 2
+            ."\x1D\x28\x6B\x03\x00\x31\x43\x06" // module size
+            ."\x1D\x28\x6B\x03\x00\x31\x45\x31" // error correction
+            ."\x1D\x28\x6B".chr($len & 0xff).chr(($len >> 8) & 0xff)."\x31\x50\x30".$data
+            ."\x1D\x28\x6B\x03\x00\x31\x51\x30"; // print symbol
+    }
+
+    /** Convert uploaded PNG/JPEG/WEBP logo into ESC/POS monochrome raster data when GD is available. */
+    private function receiptLogoRaster(): string
+    {
+        $path = (string) (setting('spa_logo') ?: setting('booking_brand_logo'));
+        if ($path === '') return '';
+        if (! function_exists('imagecreatefromstring')) throw new \RuntimeException('PNG/JPG/WebP receipt logo printing requires the PHP GD extension. Enable GD on the Laravel server and retry.');
+        $relative = preg_replace('~^/?storage/~', '', parse_url($path, PHP_URL_PATH) ?: $path);
+        $file = storage_path('app/public/'.ltrim($relative, '/'));
+        if (! is_file($file)) return '';
+        $raw = @file_get_contents($file);
+        $src = $raw !== false ? @imagecreatefromstring($raw) : false;
+        if (! $src) return '';
+        $sw = imagesx($src); $sh = imagesy($src);
+        if ($sw < 1 || $sh < 1) { imagedestroy($src); return ''; }
+        $scale = min(1, 360 / $sw, 130 / $sh);
+        $w = max(1, (int) floor($sw * $scale)); $h = max(1, (int) floor($sh * $scale));
+        $img = imagecreatetruecolor($w, $h); $white = imagecolorallocate($img, 255, 255, 255); imagefill($img, 0, 0, $white);
+        imagecopyresampled($img, $src, 0, 0, 0, 0, $w, $h, $sw, $sh); imagedestroy($src);
+        $bytesPerRow = (int) ceil($w / 8); $bits = '';
+        for ($y = 0; $y < $h; $y++) for ($bx = 0; $bx < $bytesPerRow; $bx++) {
+            $byte = 0;
+            for ($bit = 0; $bit < 8; $bit++) { $x = $bx * 8 + $bit; if ($x < $w) { $rgb = imagecolorat($img, $x, $y); $r = ($rgb >> 16) & 255; $g = ($rgb >> 8) & 255; $b = $rgb & 255; if (($r + $g + $b) / 3 < 160) $byte |= (1 << (7 - $bit)); } }
+            $bits .= chr($byte);
+        }
+        imagedestroy($img);
+        return "\x1Ba\x01\x1D\x76\x30\x00".chr($bytesPerRow & 255).chr(($bytesPerRow >> 8) & 255).chr($h & 255).chr(($h >> 8) & 255).$bits."\n\x1Ba\x00";
     }
 
     public function receipt(Order $order)
@@ -127,7 +199,7 @@ class PosController extends Controller
         $order->load('items.staff', 'customer', 'payments', 'cashier', 'etimsInvoices');
         $etims = $order->etimsInvoices->where('type', 'S')->first();
         $qr = null;
-        if ($etims && $etims->qr_url) {
+        if (setting('receipt_show_etims_qr', true) && $etims && $etims->qr_url) {
             try {
                 $qr = (new \BaconQrCode\Writer(new \BaconQrCode\Renderer\ImageRenderer(new \BaconQrCode\Renderer\RendererStyle\RendererStyle(150, 0), new \BaconQrCode\Renderer\Image\SvgImageBackEnd)))->writeString($etims->qr_url);
             } catch (\Throwable $e) {
@@ -137,7 +209,7 @@ class PosController extends Controller
 
         $fbUrl = null;
         $fbQr = null;
-        if ($order->status === 'paid' && setting('feedback_enabled', true)) {
+        if (setting('receipt_show_feedback_qr', true) && $order->status === 'paid' && setting('feedback_enabled', true)) {
             $fbUrl = $order->feedbackUrl();
             try {
                 $fbQr = (new \BaconQrCode\Writer(new \BaconQrCode\Renderer\ImageRenderer(new \BaconQrCode\Renderer\RendererStyle\RendererStyle(110, 0), new \BaconQrCode\Renderer\Image\SvgImageBackEnd)))->writeString($fbUrl);
@@ -146,7 +218,11 @@ class PosController extends Controller
             }
         }
 
-        $defaultReceiptPrinter = PrinterDevice::where('active', true)->where('is_default', true)->where('category', 'receipt')->first();
-        return view('receipt.show', ['o' => $order, 'p' => OrderPresenter::make($order), 'etims' => $etims, 'qr' => $qr, 'fbUrl' => $fbUrl, 'fbQr' => $fbQr, 'defaultReceiptPrinter' => $defaultReceiptPrinter]);
+        $hasDefaultReceiptPrinter = PrinterDevice::where('active', true)->where('is_default', true)->where('category', 'receipt')->where('driver', 'escpos_tcp')->exists();
+        $sessionKey = 'receipt_auto_printed_'.$order->id;
+        $autoPrint = request()->boolean('print') || (setting('receipt_auto_print', true) && $hasDefaultReceiptPrinter && ! session()->get($sessionKey));
+        if ($autoPrint) session()->put($sessionKey, true);
+
+        return view('receipt.show', ['o' => $order, 'p' => OrderPresenter::make($order), 'etims' => $etims, 'qr' => $qr, 'fbUrl' => $fbUrl, 'fbQr' => $fbQr, 'autoPrint' => $autoPrint]);
     }
 }

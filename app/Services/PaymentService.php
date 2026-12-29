@@ -35,10 +35,6 @@ class PaymentService
             return $dup;   // a retry replays the first result instead of charging twice
         }
         $order = Order::with('customer.tier')->findOrFail($order->id);
-        $shift = $this->shifts->forPayment($by);
-        if ($order->shift_id && (int) $order->shift_id !== (int) $shift?->id) {
-            throw new ApiException('This ticket belongs to a different till shift. Resume it with the cashier who opened it or have a manager transfer it.', 'SHIFT_MISMATCH', 409);
-        }
         if (! in_array($order->status, ['open', 'held'], true)) {
             throw new ApiException('This sale is '.$order->status.'.', 'ORDER_LOCKED', 409);
         }
@@ -83,7 +79,7 @@ class PaymentService
             throw new ApiException('Add the client to the ticket first.', 'NEEDS_CLIENT');
         }
 
-        $order->forceFill(['shift_id' => $shift?->id])->save();
+        $shift = $this->shifts->forPayment($by);
 
         $payment = Payment::create([
             'order_id' => $order->id, 'shift_id' => $shift?->id, 'staff_id' => $by->id, 'kind' => 'sale', 'provider' => $code,

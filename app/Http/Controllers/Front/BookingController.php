@@ -11,7 +11,7 @@ class BookingController extends Controller
 {
     public function index()
     {
-        return view('booking.index', ['enabled' => (bool) setting('booking_online_enabled'), 'spaName' => setting('business_name', 'Spa'), 'logo' => setting('booking_brand_logo', setting('spa_logo')), 'brandColor' => setting('booking_brand_color', '#80634d'), 'termsEnabled' => (bool) setting('booking_terms_enabled'), 'terms' => setting('booking_terms', ''), 'depositRequired' => (bool) setting('booking_deposit_required')]);
+        return view('booking.index', ['enabled' => (bool) setting('booking_online_enabled'), 'spaName' => setting('business_name', 'Spa'), 'logo' => brand_image_url(setting('booking_brand_logo') ?: setting('spa_logo'), '/brand/logo-horizontal-dark.png'), 'brandColor' => setting('booking_brand_color', '#80634d'), 'termsEnabled' => (bool) setting('booking_terms_enabled'), 'terms' => setting('booking_terms', ''), 'depositRequired' => (bool) setting('booking_deposit_required')]);
     }
 
     public function show(Request $request, string $ref)

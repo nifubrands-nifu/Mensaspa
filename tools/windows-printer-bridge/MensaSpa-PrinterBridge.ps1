@@ -50,19 +50,6 @@ try {
                 Send-Json $response 200 @{ ok = $true; printers = $printers }
                 continue
             }
-            if ($request.HttpMethod -eq 'POST' -and $request.Url.AbsolutePath -eq '/print') {
-                $reader = [System.IO.StreamReader]::new($request.InputStream, $request.ContentEncoding)
-                $body = $reader.ReadToEnd(); $reader.Close()
-                $payload = $body | ConvertFrom-Json
-                $name = [string]$payload.printer_name
-                $content = [string]$payload.content
-                if ([string]::IsNullOrWhiteSpace($name)) { throw 'Printer name is required.' }
-                if ([string]::IsNullOrWhiteSpace($content) -or $content.Length -gt 30000) { throw 'Receipt content is empty or too long.' }
-                $printer = Get-Printer -Name $name -ErrorAction Stop
-                $content | Out-Printer -Name $printer.Name
-                Send-Json $response 200 @{ ok = $true; printer_name = $printer.Name; status = 'submitted'; message = 'Receipt submitted to the Windows spooler. Use browser print for logo/image output.' }
-                continue
-            }
             if ($request.HttpMethod -eq 'POST' -and $request.Url.AbsolutePath -eq '/test') {
                 $reader = [System.IO.StreamReader]::new($request.InputStream, $request.ContentEncoding)
                 $body = $reader.ReadToEnd(); $reader.Close()

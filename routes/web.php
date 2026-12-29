@@ -230,14 +230,10 @@ Route::middleware('auth')->group(function () {
 
         Route::get('settings', [Admin\SettingsController::class, 'index'])->name('settings')->middleware('perm:settings.manage');
         Route::post('settings', [Admin\SettingsController::class, 'save'])->middleware('perm:settings.manage');
+        Route::post('settings/receipt-template', [Admin\SettingsController::class, 'saveReceiptTemplate'])->name('settings.receipt-template')->middleware('perm:settings.manage');
         Route::post('settings/branding', [Admin\SettingsController::class, 'uploadBranding'])->name('settings.branding')->middleware('perm:settings.manage');
         Route::delete('settings/branding', [Admin\SettingsController::class, 'removeBranding'])->name('settings.branding.remove')->middleware('perm:settings.manage');
         Route::get('devices/printers', [Admin\DeviceManagementController::class, 'printers'])->name('devices.printers')->middleware('perm:settings.manage');
-        // Stable short aliases for deployments whose older route cache still references the legacy device path.
-        Route::get('printers', [Admin\DeviceManagementController::class, 'printers'])->name('printers')->middleware('perm:settings.manage');
-        Route::post('printers', [Admin\DeviceManagementController::class, 'storePrinter'])->name('printers.store')->middleware('perm:settings.manage');
-        Route::get('receipt-template', [Admin\SettingsController::class, 'receiptTemplate'])->name('receipt-template')->middleware('perm:settings.manage');
-        Route::post('receipt-template', [Admin\SettingsController::class, 'saveReceiptTemplate'])->name('receipt-template.save')->middleware('perm:settings.manage');
         Route::get('printer-setup', [Admin\DeviceManagementController::class, 'printers'])->name('printer-setup')->middleware('perm:settings.manage');
         Route::get('devices/printers/{printer}/edit', [Admin\DeviceManagementController::class, 'editPrinter'])->name('devices.printers.edit')->middleware('perm:settings.manage');
         Route::post('devices/printers', [Admin\DeviceManagementController::class, 'storePrinter'])->name('devices.printers.store')->middleware('perm:settings.manage');

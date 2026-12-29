@@ -2,7 +2,7 @@
 @section('title','Your booking')
 @section('body')
 <div class="pub"><div class="pub__wrap">
-  <header><img src="{{ branding_asset_url(setting('booking_brand_logo'), setting('spa_logo')) ?: '/brand/logo-horizontal-dark.png' }}" alt="{{ $spaName }}"></header>
+  <header><img src="{{ brand_image_url(setting('booking_brand_logo') ?: setting('spa_logo'), '/brand/logo-horizontal-dark.png') }}" alt="{{ $spaName }}"></header>
   <div class="card">
     @if(session('status'))<div class="flash ok">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="flash bad">{{ $errors->first() }}</div>@endif

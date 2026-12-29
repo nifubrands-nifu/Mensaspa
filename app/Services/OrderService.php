@@ -32,9 +32,7 @@ class OrderService
 
     public function open(Staff $staff, array $opts = []): Order
     {
-        $shift = $this->shifts->forPayment($staff);
         $order = Order::create([
-            'shift_id' => $shift?->id,
             'status' => 'open', 'staff_id' => $staff->id, 'customer_id' => $opts['customer_id'] ?? null,
             'assignee_id' => $opts['assignee_id'] ?? null, 'label' => $opts['label'] ?? null,
             'service_charge_on' => (bool) setting('service_charge_enabled'),
