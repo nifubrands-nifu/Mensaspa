@@ -1,0 +1,8 @@
+<?php $__env->startSection('heading','Message templates'); ?>
+<?php $__env->startSection('content'); ?>
+<p class="muted" style="max-width:820px">The wording of every automatic message. Use <code>{first_name}</code>, <code>{date}</code> and the other placeholders shown when you edit one. For WhatsApp, a message sent outside the 24 hour window must use a template that Meta approved: enter its exact name and list the placeholders in the order the template expects them.</p>
+<div class="tablewrap"><table class="t"><thead><tr><th>Message</th><th>Goes to</th><th>Channels</th><th>WhatsApp template</th><th>Active</th><th></th></tr></thead><tbody>
+<?php $__currentLoopData = $rows; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $t): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><tr><td><b><?php echo e($t->name); ?></b><div class="muted mono" style="font-size:11px"><?php echo e($t->event); ?></div></td><td><?php echo e($t->audience); ?></td><td><?php echo e(collect($t->channels)->map(fn($c)=>$c==='whatsapp'?'WhatsApp':'SMS')->implode(' then ') ?: 'none'); ?></td><td><?php echo e($t->wa_template ?: '-'); ?></td><td><?php echo $t->active ? '<span class="chip chip-ok">On</span>' : '<span class="chip chip-off">Off</span>'; ?></td><td class="r"><a class="btn sm" href="<?php echo e(route('admin.comms.templates.edit',$t)); ?>">Edit</a></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></tbody></table></div>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.admin', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\mensaspa\resources\views/admin/comms/templates.blade.php ENDPATH**/ ?>

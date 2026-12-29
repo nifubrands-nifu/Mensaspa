@@ -1,0 +1,18 @@
+<?php $__env->startSection('heading','Connect SMS and WhatsApp'); ?>
+<?php $__env->startSection('content'); ?>
+<?php $__currentLoopData = $cards; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $c): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+<div class="pcard"><header><h3><?php echo e($c['label']); ?></h3><div class="row"><?php if($c['row']->last_test_at): ?><span class="chip <?php echo e($c['row']->last_test_ok ? 'chip-ok' : 'chip-bad'); ?>"><?php echo e($c['row']->last_test_message); ?></span><?php endif; ?><span class="chip <?php echo e($c['row']->enabled ? 'chip-ok' : 'chip-off'); ?>"><?php echo e($c['row']->enabled ? 'On' : 'Off'); ?></span></div></header>
+<form method="post" action="<?php echo e(route('admin.integrations.save',$c['code'])); ?>"><?php echo csrf_field(); ?>
+<label class="check"><input type="checkbox" name="enabled" value="1" <?php echo e($c['row']->enabled ? 'checked' : ''); ?>> Use <?php echo e($c['label']); ?></label>
+<div class="grid2"><?php $__currentLoopData = $c['schema']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $f): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><label class="f"><span><?php echo e($f['label']); ?><?php echo e(!empty($f['required']) ? ' *' : ''); ?></span>
+<?php if($f['type']==='select'): ?><select name="<?php echo e($f['key']); ?>"><?php $__currentLoopData = $f['options']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $o): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><option <?php echo e(($c['settings'][$f['key']] ?? ($f['default'] ?? '')) === $o ? 'selected' : ''); ?>><?php echo e($o); ?></option><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></select>
+<?php elseif($f['type']==='secret'): ?><input type="password" name="<?php echo e($f['key']); ?>" autocomplete="off" placeholder="<?php echo e(!empty($c['settings'][$f['key']]) ? '•••••• saved' : ''); ?>">
+<?php else: ?><input name="<?php echo e($f['key']); ?>" value="<?php echo e($c['settings'][$f['key']] ?? ($f['default'] ?? '')); ?>"><?php endif; ?>
+<?php if(!empty($f['help'])): ?><div class="help"><?php echo e($f['help']); ?></div><?php endif; ?></label><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></div>
+<?php if($c['code']==='africastalking'): ?><div class="help" style="margin-bottom:12px">In your Africa's Talking dashboard (SMS > Callback URLs) set:<br>Delivery reports: <code><?php echo e($c['webhook']); ?>/delivery</code><br>Incoming messages: <code><?php echo e($c['webhook']); ?>/incoming</code><br>Opt-out: <code><?php echo e($c['webhook']); ?>/optout</code></div>
+<?php else: ?><div class="help" style="margin-bottom:12px">In Meta for Developers > WhatsApp > Configuration set the callback URL to <code><?php echo e($c['webhook']); ?></code> and the verify token you typed above, then subscribe to <b>messages</b>. Templates for business-started messages are created and approved in WhatsApp Manager.</div><?php endif; ?>
+<div class="row"><button class="btn primary">Save</button><button class="btn" formaction="<?php echo e(route('admin.integrations.test',$c['code'])); ?>">Test saved connection</button></div></form></div>
+<?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.admin', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\mensaspa\resources\views/admin/comms/settings.blade.php ENDPATH**/ ?>

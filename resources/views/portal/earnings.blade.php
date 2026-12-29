@@ -1,0 +1,10 @@
+@extends('layouts.staff')
+@section('heading','My earnings')
+@section('content')
+<form method="get" class="row" style="margin-bottom:12px"><input type="date" name="from" value="{{ $from->toDateString() }}" style="width:auto"><input type="date" name="to" value="{{ $to->toDateString() }}" style="width:auto"><button class="btn sm navy">Show</button></form>
+<div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="label">Earned</div><div class="v">{{ money($total) }}</div></div><div class="stat"><div class="label">Waiting to be paid</div><div class="v">{{ money($unpaid) }}</div></div><div class="stat"><div class="label">Treatments</div><div class="v">{{ $treatments }}</div></div><div class="stat"><div class="label">Hours</div><div class="v">{{ $hours }}</div></div></div>
+<div class="card tight"><b>What it is made of</b>@foreach(['service'=>'Service commission','product'=>'Product commission','tip'=>'Tips','service_charge'=>'Service charge share'] as $k=>$l)<div class="row between"><span>{{ $l }}</span><b>{{ money($kinds[$k] ?? 0) }}</b></div>@endforeach</div>
+<div class="card tight"><b>By day</b>@foreach($byDay->take(14) as $d=>$v)<div class="row between"><span>{{ \Carbon\Carbon::parse($d)->format('D j M') }}</span><b>{{ money($v) }}</b></div>@endforeach</div>
+<h3 class="display" style="margin:14px 0 6px">Latest lines</h3>@foreach($rows->take(30) as $c)<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>{{ $c->earned_at->format('d M H:i') }} <span class="muted">{{ $c->item?->name ?? str_replace('_',' ',$c->kind) }}</span></span><b style="color:{{ $c->amount_cents<0?'var(--bad)':'inherit' }}">{{ money($c->amount_cents) }}</b></div>@endforeach
+<h3 class="display" style="margin:14px 0 6px">Payouts</h3>@forelse($payouts as $p)<div class="row between" style="padding:6px 0"><span>{{ $p->period_start->format('d M') }} – {{ $p->period_end->format('d M') }} <span class="chip {{ $p->status==='paid'?'chip-ok':'chip-warn' }}">{{ $p->status }}</span></span><b>{{ money($p->net_cents) }}</b></div>@empty<div class="muted">None yet.</div>@endforelse
+@endsection

@@ -1,0 +1,10 @@
+<?php $__env->startSection('heading','Staff rota'); ?>
+<?php $__env->startSection('actions'); ?><a class="btn sm" href="?week=<?php echo e($start->copy()->subWeek()->toDateString()); ?>">‹ Previous</a><a class="btn sm" href="?">This week</a><a class="btn sm" href="?week=<?php echo e($start->copy()->addWeek()->toDateString()); ?>">Next ›</a><?php $__env->stopSection(); ?>
+<?php $__env->startSection('content'); ?>
+<p class="muted">Hours come from each person's weekly schedule; pink means time off. Set hours under Staff › Schedule. Green dot: clocked in right now.</p>
+<div class="tablewrap"><table class="t"><thead><tr><th>Therapist</th><?php $__currentLoopData = $days; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $d): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><th><?php echo e($d->format('D j')); ?></th><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></tr></thead><tbody>
+<?php $__currentLoopData = $grid; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $g): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><tr><td><b><?php echo e($g['staff']->name); ?></b> <?php if($g['clocked_in']): ?><span class="chip chip-ok">in</span><?php endif; ?> <a href="<?php echo e(route('admin.staff.schedule',$g['staff']->id)); ?>" class="muted">edit</a></td>
+<?php $__currentLoopData = $g['days']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $d): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><td style="<?php echo e($d['off'] ? 'background:#fde7ea' : ''); ?>"><?php echo $d['off'] ? '<span class="chip chip-bad">'.e($d['off']).'</span>' : ($d['hours'] ?: '<span class="muted">off</span>'); ?></td><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></tbody></table></div>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.admin', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\mensaspa\resources\views/admin/staff/rota.blade.php ENDPATH**/ ?>

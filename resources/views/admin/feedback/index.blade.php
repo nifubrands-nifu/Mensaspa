@@ -1,0 +1,15 @@
+@extends('layouts.admin')
+@section('heading','Customer feedback')
+@section('actions')<a class="btn" href="{{ route('admin.reports.show','feedback') }}">Download summary</a>@endsection
+@section('content')
+<div class="stats"><div class="stat"><div class="label">Average rating</div><div class="v">{{ $avg ? $avg.' ★' : '-' }}</div><div class="s">{{ $count }} responses</div></div><div class="stat"><div class="label">Happy (4 or 5 stars)</div><div class="v">{{ $happy !== null ? $happy.'%' : '-' }}</div></div><div class="stat"><div class="label">Low ratings to look at</div><div class="v" style="color:{{ $open?'var(--bad)':'inherit' }}">{{ $open }}</div></div></div>
+<div class="cols"><div class="card"><h3>By therapist</h3>@forelse($staffAvg as $r)<div class="row between" style="padding:4px 0"><span>{{ $r['name'] }} <span class="muted">({{ $r['n'] }})</span></span><b>{{ $r['avg'] }} ★</b></div>@empty<div class="muted">No ratings yet.</div>@endforelse</div>
+<div class="card"><h3>By service</h3>@forelse($svcAvg->take(10) as $r)<div class="row between" style="padding:4px 0"><span>{{ $r['name'] }} <span class="muted">({{ $r['n'] }})</span></span><b>{{ $r['avg'] }} ★</b></div>@empty<div class="muted">No ratings yet.</div>@endforelse</div></div>
+<form class="toolbar" method="get" style="margin-top:18px"><input type="date" name="from" value="{{ $from->toDateString() }}" style="width:auto"><input type="date" name="to" value="{{ $to->toDateString() }}" style="width:auto">
+<select name="max" style="width:auto"><option value="">Any rating</option>@foreach([2=>'2 stars or less',3=>'3 stars or less',4=>'4 stars or less'] as $k=>$l)<option value="{{ $k }}" {{ request('max')==$k?'selected':'' }}>{{ $l }}</option>@endforeach</select>
+<select name="staff" style="width:auto"><option value="">Any therapist</option>@foreach($staff as $s)<option value="{{ $s->id }}" {{ request('staff')==$s->id?'selected':'' }}>{{ $s->name }}</option>@endforeach</select>
+<select name="status" style="width:auto"><option value="">Any status</option>@foreach(['new','seen','resolved'] as $s)<option {{ request('status')===$s?'selected':'' }}>{{ $s }}</option>@endforeach</select><button class="btn sm navy">Filter</button></form>
+@foreach($rows as $f)<div class="card" style="margin-bottom:10px"><div class="row between"><div><b style="font-size:18px;color:#F5B800">{{ str_repeat('★',$f->overall) }}<span style="color:#d5dce6">{{ str_repeat('★',5-$f->overall) }}</span></b> <b>{{ $f->customer?->name ?? 'A guest' }}</b> <span class="muted">{{ $f->submitted_at->format('d M H:i') }} · {{ $f->order?->number }}</span></div><div><span class="chip {{ ['new'=>'chip-bad','seen'=>'chip-warn','resolved'=>'chip-ok'][$f->status] }}">{{ $f->status }}</span> <a class="btn sm" href="{{ route('admin.feedback.show',$f) }}">Open</a></div></div>
+@if($f->comment)<p style="margin:6px 0">“{{ $f->comment }}”</p>@endif<div class="muted">@foreach($f->items as $i){{ $i->kind==='staff' ? $i->staff?->name : $i->service?->name }}: {{ $i->rating }}★ &nbsp;@endforeach</div></div>@endforeach
+{{ $rows->links() }}
+@endsection

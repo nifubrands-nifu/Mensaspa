@@ -1,0 +1,30 @@
+@extends('layouts.admin')
+@section('heading','KRA eTIMS')
+@section('content')
+<div class="stats"><div class="stat"><div class="label">Connection</div><div class="v" style="font-size:18px">{{ !empty($settings['cmc_key']) ? 'Initialised' : 'Not initialised' }}</div><div class="s">{{ $row->enabled ? 'Switched on' : 'Switched off' }} · {{ $settings['environment'] ?? 'sandbox' }}</div></div>
+<div class="stat"><div class="label">Invoices sent</div><div class="v">{{ $counts['sent'] ?? 0 }}</div></div><div class="stat"><div class="label">Waiting or retrying</div><div class="v">{{ ($counts['pending'] ?? 0) + ($counts['uncertain'] ?? 0) }}</div></div><div class="stat"><div class="label">Rejected by KRA</div><div class="v" style="color:{{ ($counts['rejected'] ?? 0) ? 'var(--bad)' : 'inherit' }}">{{ $counts['rejected'] ?? 0 }}</div></div></div>
+<div class="flash bad">This connection follows KRA's published OSCU specification but has not been certified. Run it against KRA's <b>sandbox</b> and complete KRA's test and certification before using it for real invoices.</div>
+<div class="pcard"><header><h3>1. Connect</h3><span class="chip {{ $row->last_test_ok ? 'chip-ok' : 'chip-off' }}">{{ $row->last_test_message ?: 'Not tested' }}</span></header>
+<form method="post" action="{{ route('admin.integrations.save','etims') }}">@csrf
+<label class="check"><input type="checkbox" name="enabled" value="1" {{ $row->enabled ? 'checked' : '' }}> Issue eTIMS invoices</label>
+<div class="grid2">@foreach($schema as $f)<label class="f"><span>{{ $f['label'] }}</span>@if($f['type']==='select')<select name="{{ $f['key'] }}">@foreach($f['options'] as $o)<option {{ ($settings[$f['key']] ?? ($f['default'] ?? '')) === $o ? 'selected' : '' }}>{{ $o }}</option>@endforeach</select>@elseif($f['type']==='secret')<input type="password" name="{{ $f['key'] }}" placeholder="{{ !empty($settings[$f['key']]) ? '•••••• saved' : '' }}" autocomplete="off">@else<input name="{{ $f['key'] }}" value="{{ $settings[$f['key']] ?? ($f['default'] ?? '') }}">@endif @if(!empty($f['help']))<div class="help">{{ $f['help'] }}</div>@endif</label>@endforeach</div>
+<div class="row"><button class="btn primary">Save</button><button class="btn" formaction="{{ route('admin.etims.init') }}">Initialise device</button><button class="btn" formaction="{{ route('admin.integrations.test','etims') }}">Test connection</button><button class="btn" formaction="{{ route('admin.etims.sync') }}">Sync KRA codes ({{ $codeCount }})</button></div></form></div>
+<div class="pcard"><header><h3>2. Items</h3><form method="post" action="{{ route('admin.etims.register-all') }}">@csrf<button class="btn sm navy">Register all new items with KRA</button></form></header>
+<p class="muted">Every service and product sold must exist at KRA with a classification code and a tax type (A exempt · B 16% VAT · C zero rated · D non-VAT · E 8%). Start typing a code or a word to search the list you synced.</p>
+<form method="post" action="{{ route('admin.etims.items') }}">@csrf<div class="tablewrap"><table class="t"><thead><tr><th>Item</th><th>Class code</th><th>Tax</th><th>Pkg</th><th>Unit</th><th>Status</th><th></th></tr></thead><tbody>
+@foreach(['services'=>$services,'products'=>$products] as $key=>$list)@foreach($list as $m)<tr><td>{{ $m->name }}<div class="muted">{{ $key==='services'?'Service':'Product' }}</div></td>
+<td><input name="{{ $key }}[{{ $m->id }}][class]" value="{{ $m->etims_class_code }}" list="cls" class="cl" style="min-width:140px"></td>
+<td><select name="{{ $key }}[{{ $m->id }}][tax]" style="width:auto">@foreach(['A','B','C','D','E'] as $t)<option {{ ($m->etims_tax_code ?: 'B')===$t?'selected':'' }}>{{ $t }}</option>@endforeach</select></td>
+<td><input name="{{ $key }}[{{ $m->id }}][pkg]" value="{{ $m->etims_pkg_unit ?: 'NT' }}" style="width:70px"></td><td><input name="{{ $key }}[{{ $m->id }}][qty]" value="{{ $m->etims_qty_unit ?: 'U' }}" style="width:70px"></td>
+<td>@if($m->etims_registered_at)<span class="chip chip-ok">{{ $m->etims_item_code }}</span>@else<span class="chip chip-warn">Not registered</span>@endif @if($m->etims_error)<div class="err">{{ $m->etims_error }}</div>@endif</td>
+<td class="r"><button class="btn sm" formaction="{{ route('admin.etims.item',[$key==='services'?'service':'product',$m->id]) }}" formmethod="post">Register</button></td></tr>@endforeach @endforeach</tbody></table></div>
+<datalist id="cls"></datalist><button class="btn primary" style="margin-top:12px">Save codes</button></form></div>
+<div class="pcard"><header><h3>3. Invoices</h3></header><div class="tablewrap"><table class="t"><thead><tr><th>No.</th><th>Type</th><th>Sale</th><th>Status</th><th>KRA receipt</th><th>Problem</th><th></th></tr></thead><tbody>
+@forelse($invoices as $i)<tr><td>{{ $i->invc_no }}</td><td>{{ $i->type==='S'?'Invoice':'Credit note' }}</td><td><a href="{{ route('admin.sales.show',$i->order_id) }}">{{ $i->order?->number }}</a></td><td><span class="chip {{ ['sent'=>'chip-ok','pending'=>'chip-warn','uncertain'=>'chip-warn','rejected'=>'chip-bad'][$i->status] ?? '' }}">{{ $i->status }}</span></td><td class="mono">{{ $i->rcpt_no }}</td><td class="err">{{ $i->last_error }}</td>
+<td class="r"><a class="btn sm" href="{{ route('admin.etims.invoice',$i->id) }}">Details</a> @if($i->status!=='sent')<form method="post" action="{{ route('admin.etims.resend',$i->id) }}" style="display:inline">@csrf<button class="btn sm">Resend</button></form>@endif</td></tr>@empty<tr><td colspan="7" class="empty">No invoices yet.</td></tr>@endforelse</tbody></table></div></div>
+@endsection
+@push('scripts')<script>
+const dl=document.getElementById('cls');
+document.addEventListener('input',debounce(async e=>{if(!e.target.classList.contains('cl'))return;const q=e.target.value.trim();if(q.length<2)return;
+ const r=await fetch('{{ route('admin.etims.codes') }}?q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});const j=await r.json();dl.innerHTML=j.map(x=>`<option value="${x.code}">${esc(x.name)}</option>`).join('')},250));
+</script>@endpush

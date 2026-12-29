@@ -1,0 +1,9 @@
+<?php $__env->startSection('heading','Payment log'); ?>
+<?php $__env->startSection('content'); ?>
+<div class="tablewrap"><table class="t"><thead><tr><th>When</th><th>Sale</th><th>Method</th><th class="r">Amount</th><th>Status</th><th>Reference</th><th>By</th><th>Message</th></tr></thead><tbody>
+<?php $__currentLoopData = $payments; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $p): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><tr><td><?php echo e($p->created_at->format('d M H:i')); ?></td><td><?php if($p->order): ?><a href="<?php echo e(route('admin.sales.show',$p->order)); ?>"><?php echo e($p->order->number); ?></a><?php else: ?><?php echo e($p->kind); ?><?php endif; ?></td><td><?php echo e(ucfirst($p->provider)); ?></td><td class="r"><?php echo e(money($p->amount_cents)); ?></td><td><span class="chip <?php echo e(['succeeded'=>'chip-ok','pending'=>'chip-warn','failed'=>'chip-bad','cancelled'=>'chip-off'][$p->status]); ?>"><?php echo e($p->status); ?></span><?php if(($p->meta['late_success'] ?? false)): ?><span class="chip chip-bad">late: check</span><?php endif; ?></td><td class="mono"><?php echo e($p->receipt ?: $p->reference); ?></td><td><?php echo e($p->staff?->name); ?></td><td class="muted"><?php echo e($p->message); ?></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></tbody></table></div>
+<?php echo e($payments->links()); ?>
+
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.admin', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\mensaspa\mensaspa\resources\views/admin/payment-log.blade.php ENDPATH**/ ?>

@@ -1,0 +1,13 @@
+<?php $__env->startSection('heading','M-Pesa paybill and till payments'); ?>
+<?php $__env->startSection('content'); ?>
+<p class="muted" style="max-width:820px">When a client pays your paybill or till directly, they type an account number. If it is a booking reference (BK...) the deposit is applied by itself; if it is a sale number (S-000123) the open sale is paid. Anything else lands here for you to match. Register your addresses under Payments > M-Pesa > "Register paybill/till URLs".</p>
+<div class="stats"><div class="stat"><div class="label">Waiting to be matched</div><div class="v"><?php echo e($unmatched); ?></div><div class="s"><?php echo e(money($sum)); ?></div></div></div>
+<div class="toolbar"><a class="btn sm" href="?status=unmatched">Unmatched</a><a class="btn sm" href="?">All</a></div>
+<div class="tablewrap"><table class="t"><thead><tr><th>When</th><th>Receipt</th><th>Paid by</th><th>Account typed</th><th class="r">Amount</th><th>Status</th><th></th></tr></thead><tbody>
+<?php $__empty_1 = true; $__currentLoopData = $rows; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $t): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?><tr><td class="nowrap"><?php echo e($t->created_at->format('d M H:i')); ?></td><td class="mono"><?php echo e($t->trans_id); ?></td><td><?php echo e(trim($t->first_name.' '.$t->last_name) ?: $t->msisdn); ?></td><td><?php echo e($t->bill_ref); ?></td><td class="r"><?php echo e(money($t->amount_cents)); ?></td><td><span class="chip <?php echo e(['matched'=>'chip-ok','unmatched'=>'chip-warn','ignored'=>'chip-off'][$t->status]); ?>"><?php echo e($t->status); ?></span><?php if($t->appointment): ?><div class="muted"><?php echo e($t->appointment->ref); ?></div><?php endif; ?></td>
+<td class="r"><?php if($t->status==='unmatched'): ?><form method="post" action="<?php echo e(route('admin.mpesa.match',$t)); ?>" class="row" style="justify-content:flex-end"><?php echo csrf_field(); ?><input name="ref" placeholder="BK... or S-..." style="width:140px;min-height:34px"><button class="btn sm primary">Match</button></form><form method="post" action="<?php echo e(route('admin.mpesa.ignore',$t)); ?>"><?php echo csrf_field(); ?><button class="btn sm ghost">Set aside</button></form><?php endif; ?></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?><tr><td colspan="7" class="empty">Nothing yet.</td></tr><?php endif; ?></tbody></table></div>
+<?php echo e($rows->links()); ?>
+
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.admin', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\mensaspa\resources\views/admin/mpesa.blade.php ENDPATH**/ ?>

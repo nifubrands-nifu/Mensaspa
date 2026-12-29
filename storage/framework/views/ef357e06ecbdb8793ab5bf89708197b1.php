@@ -1,0 +1,9 @@
+<?php $__env->startSection('heading','Till shifts'); ?>
+<?php $__env->startSection('content'); ?>
+<div class="tablewrap"><table class="t"><thead><tr><th>Cashier</th><th>Opened</th><th>Closed</th><th class="r">Float</th><th class="r">Expected</th><th class="r">Counted</th><th class="r">Variance</th><th></th></tr></thead><tbody>
+<?php $__currentLoopData = $shifts; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $s): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><tr><td><?php echo e($s->staff?->name); ?></td><td><?php echo e($s->opened_at->format('d M H:i')); ?></td><td><?php echo $s->closed_at ? $s->closed_at->format('d M H:i') : '<span class="chip chip-ok">Open</span>'; ?></td><td class="r"><?php echo e(money($s->opening_float_cents)); ?></td><td class="r"><?php echo e($s->expected_cash_cents !== null ? money($s->expected_cash_cents) : ''); ?></td><td class="r"><?php echo e($s->counted_cash_cents !== null ? money($s->counted_cash_cents) : ''); ?></td><td class="r" style="color:<?php echo e(($s->variance_cents ?? 0) < 0 ? 'var(--bad)' : 'inherit'); ?>"><?php echo e($s->variance_cents !== null ? money($s->variance_cents) : ''); ?></td><td class="r"><a class="btn sm" href="<?php echo e(route('admin.shifts.show',$s)); ?>">Open</a></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></tbody></table></div>
+<?php echo e($shifts->links()); ?>
+
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.admin', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\mensaspa\mensaspa\resources\views/admin/sales/shifts.blade.php ENDPATH**/ ?>

@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Http\Controllers\Front;
+
+use App\Http\Controllers\Controller;
+use App\Models\Appointment;
+use App\Services\AppointmentService;
+use Illuminate\Http\Request;
+
+class BookingController extends Controller
+{
+    public function index()
+    {
+        return view('booking.index', ['enabled' => (bool) setting('booking_online_enabled')]);
+    }
+
+    public function show(Request $request, string $ref)
+    {
+        $a = Appointment::with('items.staff')->where('ref', $ref)->firstOrFail();
+        abort_unless($request->query('t') && hash_equals($a->token, (string) $request->query('t')), 404);
+
+        return view('booking.show', ['a' => $a, 'token' => $a->token, 'cancelHours' => (int) setting('booking_cancel_hours', 12)]);
+    }
+
+    public function cancel(Request $request, string $ref, AppointmentService $svc)
+    {
+        $a = Appointment::where('ref', $ref)->firstOrFail();
+        abort_unless(hash_equals($a->token, (string) $request->input('t')), 404);
+        try {
+            $svc->cancelByToken($a->token);
+        } catch (\App\Exceptions\ApiException $e) {
+            return back()->withErrors(['cancel' => $e->getMessage()]);
+        }
+
+        return redirect('/book/'.$a->ref.'?t='.$a->token)->with('status', 'Your booking was cancelled.');
+    }
+}

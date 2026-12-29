@@ -1,0 +1,9 @@
+<?php $__env->startSection('heading','Audit trail'); ?>
+<?php $__env->startSection('content'); ?>
+<form class="toolbar" method="get"><input type="search" name="event" value="<?php echo e(request('event')); ?>" placeholder="Event, e.g. refund, discount, price"><select name="staff" style="width:auto"><option value="">Anyone</option><?php $__currentLoopData = $staff; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $s): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><option value="<?php echo e($s->id); ?>" <?php echo e(request('staff')==$s->id?'selected':''); ?>><?php echo e($s->name); ?></option><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></select><button class="btn sm navy">Filter</button></form>
+<div class="tablewrap"><table class="t"><thead><tr><th>When</th><th>Who</th><th>Event</th><th>On</th><th>Details</th><th>IP</th></tr></thead><tbody><?php $__currentLoopData = $rows; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $r): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><tr><td class="nowrap"><?php echo e($r->created_at->format('d M H:i:s')); ?></td><td><?php echo e($r->staff?->name); ?></td><td><?php echo e($r->event); ?></td><td><?php echo e($r->entity_type); ?> <?php echo e($r->entity_id); ?></td><td class="muted mono" style="font-size:12px"><?php echo e($r->meta ? json_encode($r->meta) : ''); ?></td><td class="muted"><?php echo e($r->ip); ?></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></tbody></table></div>
+<?php echo e($rows->links()); ?>
+
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.admin', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\mensaspa\resources\views/admin/sales/audit.blade.php ENDPATH**/ ?>

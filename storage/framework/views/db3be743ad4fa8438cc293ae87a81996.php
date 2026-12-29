@@ -1,0 +1,9 @@
+<?php $__env->startSection('heading','Stock counts'); ?>
+<?php $__env->startSection('content'); ?>
+<form method="post" action="<?php echo e(route('admin.stocktake.store')); ?>" class="card row" style="margin-bottom:18px;max-width:720px"><?php echo csrf_field(); ?><label class="f" style="margin:0"><span>Name</span><input name="name" value="Count <?php echo e(now()->format('d M Y')); ?>" required></label><label class="f" style="margin:0"><span>What to count</span><select name="scope"><option value="all">Everything</option><option value="retail">Retail</option><option value="consumable">Consumables</option></select></label><button class="btn primary" style="align-self:flex-end">Start a count</button></form>
+<div class="tablewrap"><table class="t"><thead><tr><th>Count</th><th>Started</th><th>By</th><th>Products</th><th>Status</th></tr></thead><tbody><?php $__empty_1 = true; $__currentLoopData = $takes; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $t): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?><tr><td><a href="<?php echo e(route('admin.stocktake.show',$t)); ?>"><?php echo e($t->name); ?></a></td><td><?php echo e($t->created_at->format('d M H:i')); ?></td><td><?php echo e($t->starter?->name); ?></td><td><?php echo e($t->items_count); ?></td><td><span class="chip <?php echo e($t->status==='posted'?'chip-ok':($t->status==='cancelled'?'chip-off':'chip-warn')); ?>"><?php echo e($t->status); ?></span></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?><tr><td colspan="5" class="empty">No counts yet.</td></tr><?php endif; ?></tbody></table></div>
+<?php echo e($takes->links()); ?>
+
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.admin', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\mensaspa\resources\views/admin/stocktake/index.blade.php ENDPATH**/ ?>

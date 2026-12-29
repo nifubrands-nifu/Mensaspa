@@ -1,0 +1,11 @@
+<?php $__env->startSection('heading','Reorder suggestions'); ?>
+<?php $__env->startSection('content'); ?>
+<p class="muted" style="max-width:780px">Products at or below their reorder level, less anything already on order. Tick what to buy and start an order for each supplier.</p>
+<?php $__empty_1 = true; $__currentLoopData = $groups; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $sid => $items): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+<form method="get" action="<?php echo e(route('admin.purchasing.create')); ?>" class="pcard"><header><h3><?php echo e($sid ? $suppliers[$sid] : 'No supplier set'); ?></h3><button class="btn primary">Create order</button></header>
+<?php if($sid): ?><input type="hidden" name="supplier" value="<?php echo e($sid); ?>"><?php endif; ?>
+<table class="t"><thead><tr><th>Product</th><th class="r">In stock</th><th class="r">Reorder at</th><th class="r">Already ordered</th><th>Order qty</th></tr></thead><tbody><?php $__currentLoopData = $items; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $r): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><tr><td><?php echo e($r['product']->name); ?></td><td class="r"><?php echo e($r['product']->stock_qty + 0); ?> <?php echo e($r['product']->unit); ?></td><td class="r"><?php echo e($r['product']->reorder_level + 0); ?></td><td class="r"><?php echo e($r['incoming'] + 0); ?></td><td><input type="number" step="0.001" name="p[<?php echo e($r['product']->id); ?>]" value="<?php echo e($r['qty'] + 0); ?>" style="width:110px"></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?></tbody></table></form>
+<?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?><div class="empty">Nothing needs reordering.</div><?php endif; ?>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.admin', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\laragon\www\mensaspa\resources\views/admin/purchasing/reorder.blade.php ENDPATH**/ ?>
