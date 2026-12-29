@@ -1,66 +1,53 @@
 #!/usr/bin/env python3
-"""MensaSpa localhost bridge for discovering and testing macOS CUPS printers."""
-import json, os, re, subprocess
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from datetime import datetime
-HOST, PORT = '127.0.0.1', 17891
-ALLOWED_ORIGIN = os.environ.get('MENSA_SPA_ALLOWED_ORIGIN', '').rstrip('/')
+"""MensaSpa local macOS printer bridge. Binds to loopback and checks exact Origin."""
+import json, os, subprocess
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+PORT = int(os.environ.get('MENSA_SPA_BRIDGE_PORT', '17891'))
+ALLOWED = os.environ.get('MENSA_SPA_ALLOWED_ORIGIN', '').rstrip('/')
+if not ALLOWED:
+    raise SystemExit('MENSA_SPA_ALLOWED_ORIGIN must be the exact MensaSpa site origin.')
+
 class Handler(BaseHTTPRequestHandler):
-    def log_message(self, fmt, *args): print('%s - %s' % (self.address_string(), fmt % args))
-    def send_json(self, status, payload):
-        data=json.dumps(payload).encode(); self.send_response(status)
-        self.send_header('Content-Type','application/json; charset=utf-8'); self.send_header('Content-Length',str(len(data)))
-        self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff')
-        if self.headers.get('Origin') == ALLOWED_ORIGIN:
-            self.send_header('Access-Control-Allow-Origin',ALLOWED_ORIGIN); self.send_header('Vary','Origin')
-            self.send_header('Access-Control-Allow-Methods','GET, POST, OPTIONS'); self.send_header('Access-Control-Allow-Headers','Content-Type')
-            if self.headers.get('Access-Control-Request-Private-Network') == 'true': self.send_header('Access-Control-Allow-Private-Network','true')
-        self.end_headers(); self.wfile.write(data)
-    def authorized(self):
-        origin=self.headers.get('Origin','')
-        if origin != ALLOWED_ORIGIN:
-            self.send_json(403,{'ok':False,'error':f'Origin {origin!r} is not allowed. Restart the bridge and enter exactly: {ALLOWED_ORIGIN}'})
-            return False
-        return True
+    def send_json(self, code, data):
+        raw = json.dumps(data).encode()
+        self.send_response(code); self.send_header('Content-Type','application/json; charset=utf-8')
+        self.send_header('Content-Length',str(len(raw))); self.send_header('Access-Control-Allow-Origin',ALLOWED)
+        self.send_header('Vary','Origin'); self.send_header('Access-Control-Allow-Methods','GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers','Content-Type'); self.send_header('Access-Control-Allow-Private-Network','true')
+        self.end_headers(); self.wfile.write(raw)
     def do_OPTIONS(self):
-        if not self.authorized(): return
-        self.send_response(204); self.send_header('Access-Control-Allow-Origin',ALLOWED_ORIGIN); self.send_header('Vary','Origin')
-        self.send_header('Access-Control-Allow-Methods','GET, POST, OPTIONS'); self.send_header('Access-Control-Allow-Headers','Content-Type')
-        if self.headers.get('Access-Control-Request-Private-Network') == 'true': self.send_header('Access-Control-Allow-Private-Network','true')
-        self.end_headers()
+        if self.headers.get('Origin') != ALLOWED: return self.send_json(403, {'ok':False,'error':'Origin not allowed.'})
+        self.send_json(204, {'ok':True})
     def do_GET(self):
-        if not self.authorized(): return
-        if self.path != '/printers': return self.send_json(404,{'ok':False,'error':'Endpoint not found.'})
+        if self.headers.get('Origin') != ALLOWED: return self.send_json(403, {'ok':False,'error':'Origin not allowed. Restart with the exact site origin.'})
+        if self.path != '/printers': return self.send_json(404, {'ok':False,'error':'Endpoint not found.'})
         try:
-            r=subprocess.run(['/usr/bin/lpstat','-p'],capture_output=True,text=True,timeout=8)
-            if r.returncode not in (0,1): raise RuntimeError(r.stderr.strip() or 'lpstat failed')
-            printers=[]
-            for line in r.stdout.splitlines():
-                m=re.match(r'^printer (.+?) is ',line)
-                if m: printers.append({'name':m.group(1),'driver':'macOS CUPS','port':'local'})
-            self.send_json(200,{'ok':True,'printers':printers})
-        except Exception as e: self.send_json(500,{'ok':False,'error':str(e)})
+            result = subprocess.run(['lpstat','-p'],capture_output=True,text=True,check=False,timeout=8)
+            names=[]
+            for line in result.stdout.splitlines():
+                parts=line.split()
+                if len(parts)>=2 and parts[0]=='printer': names.append({'name':parts[1]})
+            self.send_json(200, {'ok':True,'printers':names})
+        except Exception as e: self.send_json(500, {'ok':False,'error':str(e)})
     def do_POST(self):
-        if not self.authorized(): return
-        if self.path != '/test': return self.send_json(404,{'ok':False,'error':'Endpoint not found.'})
+        if self.headers.get('Origin') != ALLOWED: return self.send_json(403, {'ok':False,'error':'Origin not allowed.'})
+        if self.path not in ('/test','/print'): return self.send_json(404, {'ok':False,'error':'Endpoint not found.'})
         try:
-            length=int(self.headers.get('Content-Length','0'))
-            if length < 1 or length > 8192: raise ValueError('Invalid request size.')
-            data=json.loads(self.rfile.read(length)); name=data.get('printer_name','')
-            if not isinstance(name,str) or not name.strip(): raise ValueError('Printer name is required.')
-            check=subprocess.run(['/usr/bin/lpstat','-p',name],capture_output=True,text=True,timeout=8)
-            if check.returncode != 0: raise ValueError(check.stderr.strip() or 'Printer is not installed in macOS CUPS.')
-            sample=f'MensaSpa printer test\nPrinter: {name}\nSubmitted: {datetime.now().isoformat(timespec="seconds")}\n\n'.encode()
-            job=subprocess.run(['/usr/bin/lp','-d',name],input=sample,capture_output=True,timeout=12)
-            if job.returncode != 0: raise RuntimeError(job.stderr.decode(errors='replace').strip() or 'CUPS rejected the print job.')
-            self.send_json(200,{'ok':True,'printer_name':name,'status':'submitted','message':'Test document submitted to the macOS CUPS print queue. Physical output is not confirmed.'})
-        except Exception as e: self.send_json(500,{'ok':False,'error':str(e)})
-if __name__ == '__main__':
-    if not ALLOWED_ORIGIN: raise SystemExit('Set MENSA_SPA_ALLOWED_ORIGIN to the exact MensaSpa website origin (scheme + host + optional port).')
-    server=ThreadingHTTPServer((HOST,PORT),Handler)
-    print(f'MensaSpa macOS Printer Bridge listening on http://{HOST}:{PORT}/')
-    print(f'Allowed browser origin: {ALLOWED_ORIGIN}')
-    print('Keep this Terminal window open. Press Ctrl+C to stop.')
-    try: server.serve_forever()
-    except KeyboardInterrupt: print('\nStopping bridge...')
-    finally: server.server_close()
+            size=int(self.headers.get('Content-Length','0'))
+            if size<1 or size>40000: raise ValueError('Invalid request size.')
+            payload=json.loads(self.rfile.read(size)); name=str(payload.get('printer_name','')).strip()
+            if not name: raise ValueError('Printer name is required.')
+            if self.path=='/test': content=f'MensaSpa printer test\nPrinter: {name}\nConnection and text print OK\n\n'
+            else:
+                content=str(payload.get('content',''))
+                if not content or len(content)>30000: raise ValueError('Receipt content is empty or too long.')
+            result=subprocess.run(['lp','-d',name],input=content,text=True,capture_output=True,timeout=12,check=False)
+            if result.returncode: raise RuntimeError((result.stderr or result.stdout or 'CUPS rejected the print job').strip())
+            self.send_json(200, {'ok':True,'printer_name':name,'status':'submitted','message':'Job submitted to macOS CUPS. Use browser print for logo/image output.'})
+        except Exception as e: self.send_json(500, {'ok':False,'error':str(e)})
+    def log_message(self,*args): pass
+
+print(f'MensaSpa macOS Printer Bridge listening on http://127.0.0.1:{PORT}/')
+print(f'Allowed browser origin: {ALLOWED}')
+HTTPServer(('127.0.0.1',PORT),Handler).serve_forever()

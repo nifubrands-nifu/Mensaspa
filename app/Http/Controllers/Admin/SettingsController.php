@@ -17,7 +17,7 @@ class SettingsController extends Controller
         return [
             'Business' => [
                 'business_name' => ['Business name', 'text'], 'business_phone' => ['Phone', 'text'], 'business_email' => ['Email', 'text'], 'business_address' => ['Address (on receipts)', 'text'],
-                'tax_pin' => ['Tax PIN (on receipts)', 'text'], 'currency' => ['Currency code', 'text'], 'currency_symbol' => ['Currency symbol', 'text'], 'receipt_footer' => ['Receipt footer', 'text'], 'receipt_template' => ['Receipt template (editable plain text; tokens: {spa}, {address}, {phone}, {order}, {date}, {total}, {footer})', 'text'], 'receipt_paper_width' => ['Receipt paper width', 'select', ['58' => '58 mm', '80' => '80 mm']],
+                'tax_pin' => ['Tax PIN (on receipts)', 'text'], 'currency' => ['Currency code', 'text'], 'currency_symbol' => ['Currency symbol', 'text'], 'receipt_footer' => ['Receipt footer', 'text'], 'receipt_template' => ['Receipt template (editable text; tokens: {spa}, {address}, {phone}, {order}, {date}, {total}, {footer})', 'text'], 'receipt_show_logo' => ['Show uploaded spa logo on printed receipt', 'bool'], 'receipt_header_alignment' => ['Receipt header alignment', 'select', ['left' => 'Left', 'center' => 'Centre', 'right' => 'Right']], 'receipt_show_tax_pin' => ['Show tax PIN on receipt', 'bool'], 'receipt_paper_width' => ['Receipt paper width', 'select', ['58' => '58 mm', '80' => '80 mm']],
                 'printer_connection' => ['ESC/POS printer connection', 'select', ['browser' => 'Browser print (USB/network printer installed on workstation)', 'network' => 'Network ESC/POS printer']], 'printer_host' => ['Network printer IP / hostname', 'text'], 'printer_port' => ['Network printer port (usually 9100)', 'number'], 'printer_cut_paper' => ['Cut paper after receipt (printer must support cutter)', 'bool'],
             ],
             'Tax and service charge' => [
@@ -82,6 +82,28 @@ class SettingsController extends Controller
     public function index()
     {
         return view('admin.settings', ['schema' => self::schema()]);
+    }
+
+    public function receiptTemplate()
+    {
+        return view('admin.receipt-template');
+    }
+
+    public function saveReceiptTemplate(Request $request)
+    {
+        $data = $request->validate([
+            'receipt_template' => 'nullable|string|max:12000',
+            'receipt_footer' => 'nullable|string|max:2000',
+            'receipt_show_logo' => 'nullable|boolean',
+            'receipt_show_tax_pin' => 'nullable|boolean',
+            'receipt_header_alignment' => 'required|in:left,center,right',
+            'receipt_paper_width' => 'required|in:58,80',
+        ]);
+        $data['receipt_show_logo'] = $request->boolean('receipt_show_logo');
+        $data['receipt_show_tax_pin'] = $request->boolean('receipt_show_tax_pin');
+        \App\Support\Settings::setMany($data);
+        \App\Services\AuditLogger::log('receipt_template_saved');
+        return redirect()->route('admin.receipt-template')->with('status', 'Receipt template saved.');
     }
 
     public function uploadBranding(Request $request)

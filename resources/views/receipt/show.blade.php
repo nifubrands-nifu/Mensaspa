@@ -1,13 +1,17 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $o->number }}</title><link rel="stylesheet" href="/css/spa.css"></head>
 <body style="background:#f1f4f8">
 <div class="rcpt" style="width:{{ setting('receipt_paper_width', '80') }}mm;max-width:100%;font-family:monospace">
+<style>.rcpt .receipt-head{text-align:{{ in_array(setting('receipt_header_alignment','center'), ['left','center','right']) ? setting('receipt_header_alignment','center') : 'center' }};}</style>
 @php
 $receiptTemplate = trim((string) setting('receipt_template', ''));
 $receiptCustom = strtr($receiptTemplate, ['{spa}' => (string) setting('business_name'), '{address}' => (string) setting('business_address'), '{phone}' => (string) setting('business_phone'), '{order}' => (string) $o->number, '{date}' => ($o->closed_at ?? $o->opened_at)->format('d M Y H:i'), '{total}' => money($o->payableCents()), '{footer}' => (string) setting('receipt_footer')]);
 @endphp
+<div class="receipt-head">
+@if(setting('receipt_show_logo', true) && setting('spa_logo'))<div class="c"><img src="{{ setting('spa_logo') }}" style="max-width:150px;max-height:70px" alt="Spa logo"></div>@endif
+</div>
 @if($receiptTemplate !== '')<pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0">{{ $receiptCustom }}</pre>@else
-  @if(setting('spa_logo'))<div class="c"><img src="{{ setting('spa_logo') }}" style="max-width:150px;max-height:70px" alt="Spa logo"></div>@endif<h2>{{ setting('business_name') }}</h2>
-  <div class="c">{{ setting('business_address') }}<br>{{ setting('business_phone') }}@if(setting('tax_pin'))<br>PIN {{ setting('tax_pin') }}@endif</div><hr>
+  <h2>{{ setting('business_name') }}</h2>
+  <div class="c">{{ setting('business_address') }}<br>{{ setting('business_phone') }}@if(setting('receipt_show_tax_pin', true) && setting('tax_pin'))<br>PIN {{ setting('tax_pin') }}@endif</div><hr>
   <div class="l"><span>{{ $o->status === 'paid' ? 'RECEIPT' : 'BILL (not paid)' }} {{ $o->number }}</span></div>
   <div class="l"><span>{{ ($o->closed_at ?? $o->opened_at)->format('d M Y H:i') }}</span><span>{{ $o->cashier?->name }}</span></div>
   @if($o->customer)<div>Client: {{ $o->customer->name }}</div>@endif<hr>

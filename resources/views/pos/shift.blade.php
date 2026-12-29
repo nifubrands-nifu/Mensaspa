@@ -18,7 +18,8 @@
       <div class="card"><h3>Sales by method</h3>
         <table class="t"><tbody>@forelse($summary['sales_by_provider'] as $p => $v)<tr><td>{{ ucfirst($p) }}</td><td>{{ $v['count'] }}</td><td class="r">{{ money($v['cents']) }}</td></tr>@empty<tr><td class="muted">No payments yet.</td></tr>@endforelse</tbody></table>
         <dl class="kv" style="margin-top:14px"><dt>Cash sales</dt><dd>{{ money($summary['cash_sales_cents']) }}</dd><dt>Paid in</dt><dd>{{ money($summary['deposits_cents']) }}</dd><dt>Paid out (withdrawals, expenses, payouts)</dt><dd>{{ money($summary['withdrawals_cents']) }}</dd><dt>Cash refunds</dt><dd>{{ money($summary['cash_refunds_cents']) }}</dd><dt>Drawer opened without a sale</dt><dd>{{ $summary['no_sales'] }}</dd></dl>
-        @if($summary['pending_payments'])<div class="flash bad" style="margin-top:12px">{{ $summary['pending_payments'] }} payment(s) still waiting for the client. Settle them before closing.</div>@endif
+        @if($summary['pending_payments'])<div class="flash bad" style="margin-top:12px">{{ $summary['pending_payments'] }} payment(s) still waiting for the provider. Confirm or cancel them before closing.</div>@endif
+        @if($summary['pending_tickets'])<div class="flash" style="margin-top:12px">{{ $summary['pending_tickets'] }} unpaid ticket(s), balance {{ money($summary['pending_ticket_balance_cents']) }}. At close, each outstanding balance is posted as a staff-account deduction: assigned therapist/staff first, otherwise the cashier.</div>@endif
       </div>
       <div>
         <div class="card" style="margin-bottom:16px"><h3>Cash in or out</h3>
@@ -27,7 +28,7 @@
           <div class="row"><button class="btn" data-mv="deposit">Paid in</button><button class="btn" data-mv="withdrawal">Paid out</button>@perm('pos.no_sale')<button class="btn" data-mv="no_sale">No sale</button>@endperm</div>
           @foreach($movements as $m)<div class="row between muted" style="margin-top:8px"><span>{{ $m->created_at->format('H:i') }} {{ str_replace('_',' ',$m->type) }} · {{ $m->reason }}</span><b>{{ money($m->amount_cents) }}</b></div>@endforeach
         </div>
-        <div class="card"><h3>Close the shift</h3><p class="muted">Count the drawer. If it differs from the expected amount you must say why.</p>
+        <div class="card"><h3>Close the shift</h3><p class="muted">Count the drawer. If it differs from the expected amount you must say why. Any cash shortage is charged to the cashier's staff account. Unpaid tickets are allocated to their assigned staff member, or to the cashier if none is assigned.</p>
           <label class="f"><span>Cash counted</span><input type="number" id="counted" min="0" step="0.01" inputmode="decimal"></label>
           <label class="f"><span>Note (needed if the count is off)</span><input type="text" id="closeNote"></label>
           <button class="btn danger block" id="closeBtn">Close shift</button></div>

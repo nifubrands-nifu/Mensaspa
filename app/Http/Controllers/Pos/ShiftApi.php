@@ -16,7 +16,7 @@ class ShiftApi extends Controller
     {
         $s = $this->shifts->current($r->user());
 
-        return $this->ok(['shift' => $s ? ['id' => $s->id, 'opened_at' => $s->opened_at->toIso8601String()] : null, 'summary' => $s ? $this->shifts->summary($s) : null]);
+        return $this->ok(['shift' => $s ? ['id' => $s->id, 'opened_at' => $s->opened_at->toIso8601String(), 'staff_id' => $s->staff_id] : null, 'summary' => $s ? $this->shifts->summary($s) : null]);
     }
 
     public function open(Request $r)
