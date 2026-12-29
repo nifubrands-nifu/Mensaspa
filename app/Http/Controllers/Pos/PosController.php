@@ -176,28 +176,38 @@ class PosController extends Controller
             ."\x1D\x28\x6B\x03\x00\x31\x51\x30"; // print symbol
     }
 
+    /** Shared logo raster used by the Back Office printer test. */
+    public function receiptLogoForPrinterTest(): string
+    {
+        return $this->receiptLogoRaster();
+    }
+
     /** Convert uploaded PNG/JPEG/WEBP logo into ESC/POS monochrome raster data when GD is available. */
     private function receiptLogoRaster(): string
     {
-        $path = (string) (setting('spa_logo') ?: setting('booking_brand_logo'));
+        $path = (string) (setting('receipt_brand_logo') ?: setting('spa_logo') ?: setting('booking_brand_logo'));
         if ($path === '') return '';
+        if (preg_match('~^https?://~i', $path)) throw new \RuntimeException('Receipt logo must be uploaded to Back Office storage, not configured as an external URL. Upload it under Settings → Portal branding.');
         if (! function_exists('imagecreatefromstring')) throw new \RuntimeException('PNG/JPG/WebP receipt logo printing requires the PHP GD extension. Enable GD on the Laravel server and retry.');
         $relative = preg_replace('~^/?storage/~', '', parse_url($path, PHP_URL_PATH) ?: $path);
         $file = storage_path('app/public/'.ltrim($relative, '/'));
-        if (! is_file($file)) return '';
+        if (! is_file($file)) throw new \RuntimeException('Receipt logo file was not found at '.$file.'. Re-upload the logo in Back Office → Settings → Portal branding.');
         $raw = @file_get_contents($file);
         $src = $raw !== false ? @imagecreatefromstring($raw) : false;
-        if (! $src) return '';
+        if (! $src) throw new \RuntimeException('The uploaded receipt logo could not be decoded. Re-upload a PNG, JPG or WebP image.');
         $sw = imagesx($src); $sh = imagesy($src);
         if ($sw < 1 || $sh < 1) { imagedestroy($src); return ''; }
         $scale = min(1, 360 / $sw, 130 / $sh);
         $w = max(1, (int) floor($sw * $scale)); $h = max(1, (int) floor($sh * $scale));
         $img = imagecreatetruecolor($w, $h); $white = imagecolorallocate($img, 255, 255, 255); imagefill($img, 0, 0, $white);
+        // Flatten transparent PNG/WebP pixels onto white before thresholding; otherwise
+        // transparent logo backgrounds can be interpreted as black and print as a block.
+        imagealphablending($img, true); imagesavealpha($img, false);
         imagecopyresampled($img, $src, 0, 0, 0, 0, $w, $h, $sw, $sh); imagedestroy($src);
         $bytesPerRow = (int) ceil($w / 8); $bits = '';
         for ($y = 0; $y < $h; $y++) for ($bx = 0; $bx < $bytesPerRow; $bx++) {
             $byte = 0;
-            for ($bit = 0; $bit < 8; $bit++) { $x = $bx * 8 + $bit; if ($x < $w) { $rgb = imagecolorat($img, $x, $y); $r = ($rgb >> 16) & 255; $g = ($rgb >> 8) & 255; $b = $rgb & 255; if (($r + $g + $b) / 3 < 160) $byte |= (1 << (7 - $bit)); } }
+            for ($bit = 0; $bit < 8; $bit++) { $x = $bx * 8 + $bit; if ($x < $w) { $rgb = imagecolorat($img, $x, $y); $r = ($rgb >> 16) & 255; $g = ($rgb >> 8) & 255; $b = $rgb & 255; if (($r * 0.299 + $g * 0.587 + $b * 0.114) < 190) $byte |= (1 << (7 - $bit)); } }
             $bits .= chr($byte);
         }
         imagedestroy($img);

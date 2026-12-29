@@ -134,7 +134,12 @@ class SettingsController extends Controller
             return back()->with('error', 'Printer connection failed: '.$errstr.' ('.$errno.'). Check the IP, port and network.');
         }
         stream_set_timeout($socket, 3);
-        $sample = "\x1B@\x1Ba\x01".setting('business_name', 'MensaSpa')."\nESC/POS printer test\nConnection and text print OK\n".date('Y-m-d H:i:s')."\n\n\x1Ba\x00";
+        $sample = "\x1B@\x1Ba\x01";
+        if (setting('receipt_show_logo', true)) {
+            // Use the same raster conversion as real receipts so this test verifies logo output too.
+            $sample .= app(\App\Http\Controllers\Pos\PosController::class)->receiptLogoForPrinterTest();
+        }
+        $sample .= setting('business_name', 'MensaSpa')."\nESC/POS printer test\nConnection and text print OK\n".date('Y-m-d H:i:s')."\n\n\x1Ba\x00";
         if (setting('printer_cut_paper')) { $sample .= "\x1DVA0"; }
         $written = fwrite($socket, $sample);
         fclose($socket);

@@ -40,7 +40,6 @@ Route::post('/feedback/{token}', [Front\FeedbackController::class, 'submit'])->m
 
 // ---- Customer loyalty wallet -----------------------------------------------------------------------
 Route::get('/wallet/{token}', [Front\CustomerWalletController::class, 'show'])->name('wallet.show')->middleware('throttle:20,1');
-Route::post('/wallet/{token}/verify', [Front\CustomerWalletController::class, 'verify'])->name('wallet.verify')->middleware('throttle:10,1');
 Route::post('/wallet/{token}/gift-cards', [Front\CustomerWalletController::class, 'requestGiftCard'])->name('wallet.gift-cards.store')->middleware('throttle:10,1');
 
 // ---- Public online booking ------------------------------------------------------------------------
@@ -233,6 +232,10 @@ Route::middleware('auth')->group(function () {
         Route::get('reports', [Admin\ReportController::class, 'index'])->name('reports');
         Route::get('reports/{key}', [Admin\ReportController::class, 'show'])->name('reports.show');
 
+        Route::get('customer-experience-branding', [Admin\CustomerExperienceBrandingController::class, 'index'])->name('customer-experience-branding')->middleware('perm:settings.manage');
+        Route::post('customer-experience-branding', [Admin\CustomerExperienceBrandingController::class, 'save'])->name('customer-experience-branding.save')->middleware('perm:settings.manage');
+        Route::post('customer-experience-branding/upload', [Admin\CustomerExperienceBrandingController::class, 'upload'])->name('customer-experience-branding.upload')->middleware('perm:settings.manage');
+        Route::delete('customer-experience-branding', [Admin\CustomerExperienceBrandingController::class, 'remove'])->name('customer-experience-branding.remove')->middleware('perm:settings.manage');
         Route::get('settings', [Admin\SettingsController::class, 'index'])->name('settings')->middleware('perm:settings.manage');
         Route::post('settings', [Admin\SettingsController::class, 'save'])->middleware('perm:settings.manage');
         Route::post('settings/receipt-template', [Admin\SettingsController::class, 'saveReceiptTemplate'])->name('settings.receipt-template')->middleware('perm:settings.manage');

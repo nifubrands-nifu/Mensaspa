@@ -5,9 +5,6 @@ namespace App\Http\Controllers\Front;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\GiftCard;
-use App\Models\GiftCardTransaction;
-use App\Models\MessageTemplate;
-use App\Services\Comms\CommsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -17,11 +14,9 @@ class CustomerWalletController extends Controller
     public function show(Request $request, string $token)
     {
         $customer = Customer::where('wallet_token_hash', hash('sha256', $token))->whereNotNull('loyalty_enrolled_at')->firstOrFail();
-        $verified = (int) $request->session()->get('wallet_verified_customer_id') === (int) $customer->id;
-        if (! $verified) {
-            $this->sendOtp($customer);
-            return view('wallet.verify', ['customer' => $customer, 'token' => $token]);
-        }
+        // The wallet URL is a high-entropy, unguessable bearer link. Customers are
+        // managed in Back Office, so do not send OTPs or verification codes by SMS/WhatsApp.
+        $request->session()->put('wallet_verified_customer_id', $customer->id);
 
         $customer->load(['tier', 'loyaltyTransactions', 'giftCardsReceived.transactions', 'giftCardsPurchased']);
         $orders = $customer->orders()->where('status', 'paid')->latest('closed_at')->limit(10)->get();
@@ -32,35 +27,7 @@ class CustomerWalletController extends Controller
             'orders' => $orders,
             'appointments' => $appointments,
             'bookingUrl' => url('/book'),
-            'brandLogo' => brand_image_url(setting('spa_logo') ?: setting('booking_brand_logo'), '/brand/logo-horizontal-dark.png'),
         ]);
-    }
-
-    private function sendOtp(Customer $customer): void
-    {
-        if (! $customer->wallet_otp_expires_at || $customer->wallet_otp_expires_at->isPast()) {
-            $code = (string) random_int(100000, 999999);
-            $customer->forceFill(['wallet_otp_hash' => hash('sha256', $code), 'wallet_otp_expires_at' => now()->addMinutes(10)])->save();
-            MessageTemplate::firstOrCreate(
-                ['event' => 'wallet_otp', 'audience' => 'customer'],
-                ['name' => 'Customer wallet verification', 'sms_body' => 'Your '.setting('business_name', 'MensaSpa').' wallet verification code is {code}. It expires in 10 minutes.', 'channels' => ['whatsapp', 'sms'], 'active' => true, 'is_marketing' => false]
-            );
-            app(CommsService::class)->toCustomer('wallet_otp', $customer, ['code' => $code]);
-        }
-    }
-
-    public function verify(Request $request, string $token)
-    {
-        $customer = Customer::where('wallet_token_hash', hash('sha256', $token))->firstOrFail();
-        $data = $request->validate(['code' => 'required|digits:6']);
-        abort_if(! $customer->wallet_otp_hash || ! $customer->wallet_otp_expires_at || $customer->wallet_otp_expires_at->isPast(), 419, 'Verification code expired. Reopen your wallet to request another code.');
-        if (! hash_equals($customer->wallet_otp_hash, hash('sha256', $data['code']))) {
-            return back()->withErrors(['code' => 'That verification code is incorrect.']);
-        }
-        $customer->forceFill(['wallet_otp_hash' => null, 'wallet_otp_expires_at' => null])->save();
-        $request->session()->put('wallet_verified_customer_id', $customer->id);
-
-        return redirect('/wallet/'.$token);
     }
 
     public function requestGiftCard(Request $request, string $token)
@@ -76,15 +43,7 @@ class CustomerWalletController extends Controller
         $phone = app(CommsService::class)->contact($data['recipient_phone']);
         if (! $phone) return back()->withErrors(['recipient_phone' => 'Enter a valid recipient phone number.']);
         $recipient = Customer::where('wallet_phone', $phone)->orWhere('phone', $phone)->orWhere('phone', 'like', '%'.substr($phone, -9))->first();
-        if (! $recipient) {
-            $recipient = Customer::create([
-                'name' => $data['recipient_name'], 'phone' => $phone, 'source' => 'gift_card',
-                'card_number' => \App\Services\LoyaltyService::newCardNumber(),
-            ]);
-            app(\App\Services\LoyaltyService::class)->ensureWallet($recipient);
-            $recipient->refresh();
-        }
-        if (! $recipient->loyalty_enrolled_at) $recipient->forceFill(['loyalty_enrolled_at' => now()])->save();
+        if (! $recipient) return back()->withErrors(['recipient_phone' => 'This phone number is not linked to a customer record. Please ask the Back Office team to create the customer first.']);
         app(\App\Services\LoyaltyService::class)->ensureWallet($recipient);
         $recipient->refresh();
         $cents = (int) round((float) $data['amount'] * 100);

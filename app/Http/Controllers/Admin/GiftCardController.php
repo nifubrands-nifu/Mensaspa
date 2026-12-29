@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\GiftCard;
 use App\Models\GiftCardTransaction;
-use App\Models\MessageTemplate;
-use App\Services\Comms\CommsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -41,11 +39,6 @@ class GiftCardController extends Controller
             if (! $card->recipient->loyalty_enrolled_at) $card->recipient->forceFill(['loyalty_enrolled_at' => now()])->save();
             app(\App\Services\LoyaltyService::class)->ensureWallet($card->recipient);
             $card->recipient->refresh();
-            MessageTemplate::firstOrCreate(
-                ['event' => 'gift_card_received', 'audience' => 'customer'],
-                ['name' => 'Gift card received', 'sms_body' => 'You have received a '.setting('business_name','MensaSpa').' gift card worth {value}. Code: {code}. Wallet: {wallet_link}', 'whatsapp_body' => 'You have received a '.setting('business_name','MensaSpa').' gift card worth {value}. Code: {code}. Wallet: {wallet_link}', 'channels' => ['whatsapp', 'sms'], 'active' => true, 'is_marketing' => false]
-            );
-            app(CommsService::class)->toCustomer('gift_card_received', $card->recipient, ['value' => number_format($card->initial_value_cents / 100, 2), 'code' => $card->code, 'wallet_link' => $card->recipient->walletUrl()]);
         }
 
         return back()->with('status', 'Payment confirmed and gift card activated.');
