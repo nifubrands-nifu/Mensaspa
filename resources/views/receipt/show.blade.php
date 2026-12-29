@@ -1,13 +1,13 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $o->number }}</title><link rel="stylesheet" href="/css/spa.css"></head>
-<body style="background:#f1f4f8">
-<div class="rcpt" style="width:{{ setting('receipt_paper_width', '80') }}mm;max-width:100%;font-family:monospace">
-<style>.rcpt .receipt-head{text-align:{{ in_array(setting('receipt_header_alignment','center'), ['left','center','right']) ? setting('receipt_header_alignment','center') : 'center' }};}</style>
+<body style="background:#eef2f6">
+<div class="rcpt mensaspa-receipt" style="width:{{ setting('receipt_paper_width', '80') }}mm;max-width:100%;font-family:Arial,Helvetica,sans-serif">
+<style>.mensaspa-receipt{box-sizing:border-box;padding:5mm 4mm;background:#fff;color:#172033;border:1px solid #e2e8f0;box-shadow:0 8px 30px #10243b12;font-size:12px;line-height:1.45}.mensaspa-receipt h2{font-size:19px;letter-spacing:.2px;margin:7px 0 3px}.mensaspa-receipt hr{border:0;border-top:1px dashed #9aa6b2;margin:10px 0}.mensaspa-receipt .l{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin:4px 0}.mensaspa-receipt .l span:last-child{text-align:right;white-space:nowrap}.mensaspa-receipt .c{text-align:center}.mensaspa-receipt .muted{color:#667085;font-size:11px}.mensaspa-receipt .receipt-head{text-align:{{ in_array(setting('receipt_header_alignment','center'), ['left','center','right']) ? setting('receipt_header_alignment','center') : 'center' }};}</style>
 @php
 $receiptTemplate = trim((string) setting('receipt_template', ''));
 $receiptCustom = strtr($receiptTemplate, ['{spa}' => (string) setting('business_name'), '{address}' => (string) setting('business_address'), '{phone}' => (string) setting('business_phone'), '{order}' => (string) $o->number, '{date}' => ($o->closed_at ?? $o->opened_at)->format('d M Y H:i'), '{total}' => money($o->payableCents()), '{footer}' => (string) setting('receipt_footer')]);
 @endphp
 <div class="receipt-head">
-@if(setting('receipt_show_logo', true) && setting('spa_logo'))<div class="c"><img src="{{ setting('spa_logo') }}" style="max-width:150px;max-height:70px" alt="Spa logo"></div>@endif
+@if(setting('receipt_show_logo', true) && setting('spa_logo'))<div class="c"><img src="{{ branding_asset_url(setting('spa_logo')) }}" style="max-width:150px;max-height:70px" alt="Spa logo"></div>@endif
 </div>
 @if($receiptTemplate !== '')<pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0">{{ $receiptCustom }}</pre>@else
   <h2>{{ setting('business_name') }}</h2>
@@ -37,7 +37,12 @@ $receiptCustom = strtr($receiptTemplate, ['{spa}' => (string) setting('business_
   @if($o->status === 'paid' && setting('feedback_enabled', true))<hr><div class="c">Rate your visit<br>@if($fbQr)<div style="display:flex;justify-content:center;margin:6px 0">{!! $fbQr !!}</div>@endif<span style="font-size:10px;word-break:break-all">{{ $fbUrl }}</span></div>@endif
   <hr><div class="c">{{ setting('receipt_footer') }}</div>
 @endif
-  <div class="noprint c" style="margin-top:14px"><button class="btn" onclick="window.print()">Browser print</button><form method="post" action="{{ route('receipt.print',$o) }}" style="display:inline">@csrf<button class="btn primary">Send to default receipt printer</button></form></div>
+  <div class="noprint c" style="margin-top:14px"><button class="btn" onclick="window.print()">Manual print</button><form method="post" action="{{ route('receipt.print',$o) }}" style="display:inline">@csrf<button class="btn primary">Send to default receipt printer</button></form></div>
 </div>
+@if(setting('receipt_auto_print', true) && $o->status === 'paid' && $defaultReceiptPrinter && in_array($defaultReceiptPrinter->driver, ['windows_spooler','mac_spooler']))
+<script>
+(()=>{const key='mensaspa-auto-receipt-{{ $o->id }}';if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');const printer=@json($defaultReceiptPrinter->configuration['printer_name'] ?? '');if(!printer)return;const text=@json(trim(implode("\n", array_filter([setting('business_name','MensaSpa'),setting('business_address',''),setting('business_phone',''),'RECEIPT '.$o->number,($o->closed_at ?? $o->opened_at)->format('d M Y H:i'),...$o->items->map(fn($i)=>$i->qty.' x '.$i->name.'  '.money($i->unit_price_cents*$i->qty))->all(),'TOTAL '.money($o->payableCents()),...$o->payments->where('status','succeeded')->map(fn($p)=>ucfirst($p->provider).' '.money($p->amount_cents))->all(),setting('receipt_footer','Thank you for visiting.')]))));fetch('http://127.0.0.1:17891/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({printer_name:printer,content:text})}).then(r=>r.json()).then(d=>{if(!d.ok)throw new Error(d.error||'Print failed');}).catch(e=>console.warn('MensaSpa automatic receipt printing unavailable:',e));})();
+</script>
+@endif
 @if(request('print'))<script>window.onload=()=>window.print()</script>@endif
 </body></html>

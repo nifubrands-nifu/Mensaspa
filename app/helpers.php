@@ -18,3 +18,17 @@ if (! function_exists('money')) {
         return Money::fmt((int) round((float) $cents), $symbol);
     }
 }
+
+if (! function_exists('branding_asset_url')) {
+    /** Resolve stored branding paths consistently for public portals and receipts. */
+    function branding_asset_url(?string $path, ?string $fallback = null): ?string
+    {
+        $path = trim((string) $path);
+        if ($path === '') $path = trim((string) $fallback);
+        if ($path === '') return null;
+        if (preg_match('~^(https?://|data:)~i', $path)) return $path;
+        if (str_starts_with($path, '/')) return $path;
+        if (str_starts_with($path, 'storage/')) return '/'.$path;
+        return '/storage/'.ltrim($path, '/');
+    }
+}

@@ -2,7 +2,7 @@
 @section('title','Book online')
 @section('body')
 <div class="pub" style="--brand:{{ $brandColor }}"><div class="pub__wrap">
-  <header><img src="{{ $logo ?: '/brand/logo-horizontal-dark.png' }}" alt="{{ $spaName }}"><span id="bizPhone"></span></header>
+  <header><img src="{{ branding_asset_url($logo) ?: '/brand/logo-horizontal-dark.png' }}" alt="{{ $spaName }}"><span id="bizPhone"></span></header>
   @if(!$enabled)
     <div class="card"><h2 class="display">Online booking is closed</h2><p>Please call us to book your visit.</p></div>
   @else

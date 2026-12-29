@@ -8,7 +8,7 @@
   </div>
   @else
   <div class="login__hero">
-    <img class="logo" src="{{ setting('login_brand_logo', setting('spa_logo')) ?: '/brand/logo-horizontal-dark.png' }}" alt="{{ setting('business_name', 'Spa') }}">
+    <img class="logo" src="{{ branding_asset_url(setting('login_brand_logo'), setting('spa_logo')) ?: '/brand/logo-horizontal-dark.png' }}" alt="{{ setting('business_name', 'Spa') }}">
     <div><h1>Calm for your guests. Control for you.</h1><p>Appointments, till, commission, stock and loyalty in one place.</p></div>
     <div class="sched"><div class="sc"><b>Appointments</b>Book, move and check in from one calendar.</div><div class="sc"><b>Commission</b>Every therapist earns by their own rate, automatically.</div><div class="sc"><b>Loyalty</b>Points and tiers that clients can see and spend.</div></div>
   </div>

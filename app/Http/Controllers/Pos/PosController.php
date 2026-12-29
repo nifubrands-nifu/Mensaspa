@@ -146,6 +146,7 @@ class PosController extends Controller
             }
         }
 
-        return view('receipt.show', ['o' => $order, 'p' => OrderPresenter::make($order), 'etims' => $etims, 'qr' => $qr, 'fbUrl' => $fbUrl, 'fbQr' => $fbQr]);
+        $defaultReceiptPrinter = PrinterDevice::where('active', true)->where('is_default', true)->where('category', 'receipt')->first();
+        return view('receipt.show', ['o' => $order, 'p' => OrderPresenter::make($order), 'etims' => $etims, 'qr' => $qr, 'fbUrl' => $fbUrl, 'fbQr' => $fbQr, 'defaultReceiptPrinter' => $defaultReceiptPrinter]);
     }
 }
