@@ -74,6 +74,7 @@ class LoyaltyService
         if (! $c) {
             return;
         }
+        $this->ensureWallet($c);
         if (LoyaltyTransaction::where('order_id', $order->id)->where('type', 'earn')->exists()) {
             return;
         }
@@ -139,10 +140,40 @@ class LoyaltyService
         }
     }
 
+    public function ensureWallet(Customer $c): void
+    {
+        $c->refresh();
+        if (! $this->enabled() && ! $c->loyalty_enrolled_at) {
+            return;
+        }
+        if ($c->wallet_token) {
+            return;
+        }
+        $token = bin2hex(random_bytes(32));
+        $phone = app(\App\Services\Comms\CommsService::class)->contact($c->phone);
+        $owned = $phone ? Customer::where('wallet_phone', $phone)->where('id', '!=', $c->id)->exists() : false;
+        $c->forceFill([
+            'loyalty_enrolled_at' => $c->loyalty_enrolled_at ?: now(),
+            'wallet_token' => $token,
+            'wallet_token_hash' => hash('sha256', $token),
+            'wallet_phone' => $owned ? null : $phone,
+        ])->save();
+
+        if ($phone && ! $owned) {
+            $url = url('/wallet/'.$token);
+            \App\Models\MessageTemplate::firstOrCreate(
+                ['event' => 'wallet_invitation', 'audience' => 'customer'],
+                ['name' => 'Customer wallet invitation', 'sms_body' => 'Welcome to '.setting('business_name', 'MensaSpa').'. Your customer wallet is ready: {wallet_link}', 'whatsapp_body' => 'Welcome to '.setting('business_name', 'MensaSpa').'. Your personal wallet: {wallet_link}', 'channels' => ['whatsapp', 'sms'], 'active' => true, 'is_marketing' => false]
+            );
+            app(\App\Services\Comms\CommsService::class)->toCustomer('wallet_invitation', $c, ['wallet_link' => $url]);
+        }
+    }
+
     public function signupBonus(Customer $c): void
     {
+        $this->ensureWallet($c);
         $b = (int) setting('loyalty_signup_bonus', 0);
-        if ($this->enabled() && $b > 0) {
+        if ($this->enabled() && $b > 0 && ! \App\Models\LoyaltyTransaction::where('customer_id', $c->id)->where('type', 'bonus')->where('note', 'Welcome bonus')->exists()) {
             $this->record($c, 'bonus', $b, null, 'Welcome bonus');
         }
     }

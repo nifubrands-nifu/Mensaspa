@@ -38,6 +38,11 @@ Route::post('/clock', [ClockController::class, 'toggle'])->middleware('throttle:
 Route::get('/feedback/{token}', [Front\FeedbackController::class, 'show'])->name('feedback');
 Route::post('/feedback/{token}', [Front\FeedbackController::class, 'submit'])->middleware('throttle:10,1');
 
+// ---- Customer loyalty wallet -----------------------------------------------------------------------
+Route::get('/wallet/{token}', [Front\CustomerWalletController::class, 'show'])->name('wallet.show')->middleware('throttle:20,1');
+Route::post('/wallet/{token}/verify', [Front\CustomerWalletController::class, 'verify'])->name('wallet.verify')->middleware('throttle:10,1');
+Route::post('/wallet/{token}/gift-cards', [Front\CustomerWalletController::class, 'requestGiftCard'])->name('wallet.gift-cards.store')->middleware('throttle:10,1');
+
 // ---- Public online booking ------------------------------------------------------------------------
 Route::get('/book', [BookingController::class, 'index'])->name('book');
 Route::get('/book/{ref}', [BookingController::class, 'show'])->name('book.show');
@@ -333,6 +338,11 @@ Route::middleware('auth')->group(function () {
         Route::post('services/{id}/staff', [Admin\InventoryController::class, 'saveServiceStaff'])->middleware('perm:services.manage');
         Route::get('services/{id}/variants', [Admin\InventoryController::class, 'variants'])->name('services.variants')->middleware('perm:services.manage');
         Route::post('services/{id}/variants', [Admin\InventoryController::class, 'saveVariants'])->middleware('perm:services.manage');
+
+        Route::middleware('perm:customers.manage')->group(function () {
+            Route::get('gift-cards', [Admin\GiftCardController::class, 'index'])->name('gift-cards');
+            Route::post('gift-cards/{giftCard}/confirm-payment', [Admin\GiftCardController::class, 'confirmPayment'])->name('gift-cards.confirm-payment');
+        });
 
         // loyalty
         Route::get('loyalty', [Admin\LoyaltyController::class, 'index'])->name('loyalty')->middleware('perm:loyalty.manage');

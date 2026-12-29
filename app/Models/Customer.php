@@ -13,7 +13,22 @@ class Customer extends Model
 
     protected function casts(): array
     {
-        return ['birthday' => 'date', 'last_visit_at' => 'datetime', 'marketing_opt_in' => 'boolean', 'active' => 'boolean', 'sms_opt_out' => 'boolean', 'whatsapp_opt_in' => 'boolean', 'opted_out_at' => 'datetime', 'last_inbound_at' => 'datetime'];
+        return ['birthday' => 'date', 'last_visit_at' => 'datetime', 'marketing_opt_in' => 'boolean', 'active' => 'boolean', 'sms_opt_out' => 'boolean', 'whatsapp_opt_in' => 'boolean', 'opted_out_at' => 'datetime', 'last_inbound_at' => 'datetime', 'loyalty_enrolled_at' => 'datetime', 'wallet_otp_expires_at' => 'datetime', 'wallet_token' => 'encrypted'];
+    }
+
+    public function giftCardsReceived()
+    {
+        return $this->hasMany(GiftCard::class, 'recipient_customer_id');
+    }
+
+    public function giftCardsPurchased()
+    {
+        return $this->hasMany(GiftCard::class, 'buyer_customer_id');
+    }
+
+    public function walletUrl(): ?string
+    {
+        return $this->wallet_token ? url('/wallet/'.$this->wallet_token) : null;
     }
 
     public function tier()

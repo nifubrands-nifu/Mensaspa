@@ -47,6 +47,13 @@ $when = $o->closed_at ?? $o->opened_at;
   @if(setting('receipt_show_feedback_qr', true) && $o->status === 'paid' && setting('feedback_enabled',true))
     <hr class="rule"><section class="qr-section feedback"><div class="qr-label">Rate your visit</div>@if($fbQr){!! $fbQr !!}@endif<div class="qr-url">{{ $fbUrl }}</div></section>
   @endif
+  @if($walletUrl && $walletQr)
+    <hr class="rule"><section class="qr-section"><div class="qr-label">YOUR CUSTOMER WALLET</div>
+      {!! $walletQr !!}
+      <div>Scan to view your loyalty points, gift cards and bookings.</div>
+      <div class="qr-url">{{ $walletUrl }}</div>
+    </section>
+  @endif
   <hr class="rule"><div class="footer">{{ setting('receipt_footer') ?: 'Thank you. See you soon.' }}</div>
 </main>
 <div class="actions"><button type="button" onclick="window.print()">Browser print</button><form id="directReceiptPrint" method="post" action="{{ route('receipt.print',$o) }}">@csrf<button class="primary" type="submit">Send to configured printer</button></form></div>

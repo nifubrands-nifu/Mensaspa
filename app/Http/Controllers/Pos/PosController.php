@@ -98,6 +98,10 @@ class PosController extends Controller
 
         try {
             $order->load('items.staff', 'customer', 'payments', 'cashier', 'etimsInvoices');
+            if ($order->customer) {
+                app(\App\Services\LoyaltyService::class)->ensureWallet($order->customer);
+                $order->customer->refresh();
+            }
             $payload = "\x1B@"."\x1Ba\x01";
             if (setting('receipt_show_logo', true)) $payload .= $this->receiptLogoRaster();
             $payload .= (string) setting('business_name', 'MensaSpa')."\n";
@@ -141,6 +145,12 @@ class PosController extends Controller
                 $payload .= "\n\x1Ba\x01Rate your visit\n";
                 $payload .= $this->escPosQr($order->feedbackUrl());
                 $payload .= "\n";
+            }
+            if ($order->customer?->wallet_token) {
+                $walletUrl = url('/wallet/'.$order->customer->wallet_token);
+                $payload .= "\n\x1Ba\x01YOUR CUSTOMER WALLET\n";
+                $payload .= "Scan to view loyalty points, gift cards and bookings\n";
+                $payload .= $this->escPosQr($walletUrl)."\n";
             }
             $payload .= "\n\x1Ba\x01".(string) setting('receipt_footer', 'Thank you. See you soon.')."\n\n\n\x1Ba\x00";
             if (! empty($printer->configuration['cut'])) $payload .= "\x1DVA0";
@@ -218,8 +228,23 @@ class PosController extends Controller
             }
         }
 
+        $walletUrl = null;
+        $walletQr = null;
+        if ($order->customer) {
+            app(\App\Services\LoyaltyService::class)->ensureWallet($order->customer);
+            $order->customer->refresh();
+        }
+        if ($order->customer && $order->customer->wallet_token) {
+            $walletUrl = url('/wallet/'.$order->customer->wallet_token);
+            try {
+                $walletQr = (new \BaconQrCode\Writer(new \BaconQrCode\Renderer\ImageRenderer(new \BaconQrCode\Renderer\RendererStyle\RendererStyle(110, 0), new \BaconQrCode\Renderer\Image\SvgImageBackEnd)))->writeString($walletUrl);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         $autoPrint = false; // Printing is dispatched by the POS immediately after the order becomes fully paid.
 
-        return view('receipt.show', ['o' => $order, 'p' => OrderPresenter::make($order), 'etims' => $etims, 'qr' => $qr, 'fbUrl' => $fbUrl, 'fbQr' => $fbQr, 'autoPrint' => $autoPrint]);
+        return view('receipt.show', ['o' => $order, 'p' => OrderPresenter::make($order), 'etims' => $etims, 'qr' => $qr, 'fbUrl' => $fbUrl, 'fbQr' => $fbQr, 'walletUrl' => $walletUrl, 'walletQr' => $walletQr, 'autoPrint' => $autoPrint]);
     }
 }
