@@ -94,7 +94,7 @@ class PosController extends Controller
     public function printReceipt(Order $order, PrinterDriverRegistry $registry)
     {
         $printer = PrinterDevice::where('active', true)->where('is_default', true)->where('category', 'receipt')->first();
-        if (! $printer) return back()->with('error', 'No active default receipt printer is configured.');
+        if (! $printer) return request()->expectsJson() ? response()->json(['ok' => false, 'message' => 'No active default receipt printer is configured.'], 422) : back()->with('error', 'No active default receipt printer is configured.');
 
         try {
             $order->load('items.staff', 'customer', 'payments', 'cashier', 'etimsInvoices');
@@ -147,10 +147,10 @@ class PosController extends Controller
 
             $result = $registry->resolve($printer)->print($printer, $payload);
             $printer->update(['status' => $result['status'], 'last_test_result' => 'dispatched', 'last_test_message' => 'Complete receipt '.$order->number.' dispatched with supported QR codes.']);
-            return back()->with('status', 'Receipt dispatched to '.$printer->name.'.');
+            return request()->expectsJson() ? response()->json(['ok' => true, 'message' => 'Receipt dispatched to '.$printer->name.'.', 'printer' => $printer->name]) : back()->with('status', 'Receipt dispatched to '.$printer->name.'.');
         } catch (\Throwable $e) {
             $printer->update(['status' => 'error', 'last_test_result' => 'failed', 'last_test_message' => $e->getMessage()]);
-            return back()->with('error', 'Receipt printing failed: '.$e->getMessage());
+            return request()->expectsJson() ? response()->json(['ok' => false, 'message' => 'Receipt printing failed: '.$e->getMessage()], 500) : back()->with('error', 'Receipt printing failed: '.$e->getMessage());
         }
     }
 
@@ -218,10 +218,7 @@ class PosController extends Controller
             }
         }
 
-        $hasDefaultReceiptPrinter = PrinterDevice::where('active', true)->where('is_default', true)->where('category', 'receipt')->where('driver', 'escpos_tcp')->exists();
-        $sessionKey = 'receipt_auto_printed_'.$order->id;
-        $autoPrint = request()->boolean('print') || (setting('receipt_auto_print', true) && $hasDefaultReceiptPrinter && ! session()->get($sessionKey));
-        if ($autoPrint) session()->put($sessionKey, true);
+        $autoPrint = false; // Printing is dispatched by the POS immediately after the order becomes fully paid.
 
         return view('receipt.show', ['o' => $order, 'p' => OrderPresenter::make($order), 'etims' => $etims, 'qr' => $qr, 'fbUrl' => $fbUrl, 'fbQr' => $fbQr, 'autoPrint' => $autoPrint]);
     }

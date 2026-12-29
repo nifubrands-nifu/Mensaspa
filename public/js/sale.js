@@ -379,8 +379,14 @@ async function afterPayment(p, m, methods, x) {
 }
 function successView(p) {
   const o = S.order; const change = p && p.change_cents ? p.change_cents : 0;
+  // Payment has completed: dispatch the receipt directly to the configured default printer.
+  // This is intentionally fire-and-report so a printer outage never reverses a successful payment.
+  if (o && o.id && !S.receiptDispatchingFor?.[o.id]) {
+    S.receiptDispatchingFor = S.receiptDispatchingFor || {}; S.receiptDispatchingFor[o.id] = true;
+    api('POST', `/receipt/${o.id}/print`, {}).then(() => toast('Receipt sent to the default printer.', 'ok')).catch(err => toast((err && err.message) || 'Payment saved, but receipt printing failed. Use Print receipt to retry.', 'bad'));
+  }
   const m = modal({title: 'Paid', body: `<div class="success"><div class="tick">✓</div><div class="bigamt">${money(o.totals.payable_cents)}</div>${change ? `<h3>Change: ${money(change)}</h3>` : ''}${o.points_earned ? `<p><b>${o.points_earned}</b> loyalty points earned.</p>` : ''}<p class="muted">${esc(o.number)}</p></div>`, footer: `<a class="btn" href="/pos">Menu</a><button class="btn" id="sPrint">Print receipt</button><a class="btn primary lg" href="/pos/sale">New sale</a>`, onClose: () => location.href = '/pos/sale'});
-  m.sticky(); $('#sPrint', m.el).onclick = () => window.open('/receipt/' + o.id + '?print=1', '_blank');
+  m.sticky(); $('#sPrint', m.el).onclick = async () => { const b = $('#sPrint', m.el); b.disabled = true; try { await api('POST', `/receipt/${o.id}/print`, {}); toast('Receipt sent to the default printer.', 'ok'); } catch (e) { toast((e && e.message) || 'Could not print receipt. Check Printer Setup.', 'bad'); } finally { if (b) b.disabled = false; } };
 }
 boot().catch(() => {});
 })();
