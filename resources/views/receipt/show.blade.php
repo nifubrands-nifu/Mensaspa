@@ -1,7 +1,12 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $o->number }}</title><link rel="stylesheet" href="/css/spa.css"></head>
 <body style="background:#f1f4f8">
-<div class="rcpt">
-  <h2>{{ setting('business_name') }}</h2>
+<div class="rcpt" style="width:{{ setting('receipt_paper_width', '80') }}mm;max-width:100%;font-family:monospace">
+@php
+$receiptTemplate = trim((string) setting('receipt_template', ''));
+$receiptCustom = strtr($receiptTemplate, ['{spa}' => (string) setting('business_name'), '{address}' => (string) setting('business_address'), '{phone}' => (string) setting('business_phone'), '{order}' => (string) $o->number, '{date}' => ($o->closed_at ?? $o->opened_at)->format('d M Y H:i'), '{total}' => money($o->payableCents()), '{footer}' => (string) setting('receipt_footer')]);
+@endphp
+@if($receiptTemplate !== '')<pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0">{{ $receiptCustom }}</pre>@else
+  @if(setting('spa_logo'))<div class="c"><img src="{{ setting('spa_logo') }}" style="max-width:150px;max-height:70px" alt="Spa logo"></div>@endif<h2>{{ setting('business_name') }}</h2>
   <div class="c">{{ setting('business_address') }}<br>{{ setting('business_phone') }}@if(setting('tax_pin'))<br>PIN {{ setting('tax_pin') }}@endif</div><hr>
   <div class="l"><span>{{ $o->status === 'paid' ? 'RECEIPT' : 'BILL (not paid)' }} {{ $o->number }}</span></div>
   <div class="l"><span>{{ ($o->closed_at ?? $o->opened_at)->format('d M Y H:i') }}</span><span>{{ $o->cashier?->name }}</span></div>
@@ -27,7 +32,8 @@
     @if($etims->status === 'sent')<div class="l"><span>Receipt no.</span><span>{{ $etims->rcpt_no }}</span></div><div class="l"><span>Control unit</span><span>{{ $etims->sdc_id }}</span></div><div class="l"><span>Internal data</span><span style="word-break:break-all;text-align:right">{{ $etims->intrl_data }}</span></div><div class="l"><span>Signature</span><span style="word-break:break-all;text-align:right">{{ $etims->rcpt_sign }}</span></div>@if($qr)<div style="display:flex;justify-content:center;margin-top:8px">{!! $qr !!}</div>@endif @endif @endif
   @if($o->status === 'paid' && setting('feedback_enabled', true))<hr><div class="c">Rate your visit<br>@if($fbQr)<div style="display:flex;justify-content:center;margin:6px 0">{!! $fbQr !!}</div>@endif<span style="font-size:10px;word-break:break-all">{{ $fbUrl }}</span></div>@endif
   <hr><div class="c">{{ setting('receipt_footer') }}</div>
-  <div class="noprint c" style="margin-top:14px"><button class="btn" onclick="window.print()">Print</button></div>
+@endif
+  <div class="noprint c" style="margin-top:14px"><button class="btn" onclick="window.print()">Browser print</button><form method="post" action="{{ route('receipt.print',$o) }}" style="display:inline">@csrf<button class="btn primary">Send to default receipt printer</button></form></div>
 </div>
 @if(request('print'))<script>window.onload=()=>window.print()</script>@endif
 </body></html>

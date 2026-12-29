@@ -35,7 +35,7 @@ class BookingApiController extends Controller
 
         return $this->ok([
             'business' => ['name' => setting('business_name'), 'phone' => setting('business_phone'), 'currency' => setting('currency_symbol')],
-            'rules' => ['max_days' => (int) setting('booking_max_days_ahead'), 'lead_hours' => (int) setting('booking_lead_hours'), 'any_staff' => (bool) setting('booking_allow_any_staff'), 'cancel_hours' => (int) setting('booking_cancel_hours'), 'deposit_percent' => (float) setting('booking_deposit_percent')],
+            'rules' => ['max_days' => (int) setting('booking_max_days_ahead'), 'lead_hours' => (int) setting('booking_lead_hours'), 'any_staff' => (bool) setting('booking_allow_any_staff'), 'cancel_hours' => (int) setting('booking_cancel_hours'), 'deposit_percent' => (float) setting('booking_deposit_percent'), 'deposit_required' => (bool) setting('booking_deposit_required'), 'terms_enabled' => (bool) setting('booking_terms_enabled'), 'terms' => (string) setting('booking_terms', '')],
             'categories' => $cats->map(fn ($c) => [
                 'id' => $c->id, 'name' => $c->name, 'color' => $c->color,
                 'services' => ($services[$c->id] ?? collect())->map(fn ($s) => [
@@ -82,7 +82,7 @@ class BookingApiController extends Controller
         $d = $r->validate([
             'name' => 'required|string|max:120', 'phone' => 'required|string|min:7|max:30', 'email' => 'nullable|email|max:120', 'starts_at' => 'required|date',
             'items' => 'required|array|min:1|max:5', 'items.*.service_id' => 'required|integer', 'items.*.variant_id' => 'nullable|integer', 'items.*.staff_id' => 'nullable|integer',
-            'notes' => 'nullable|string|max:500', 'marketing_opt_in' => 'nullable|boolean', 'whatsapp_opt_in' => 'nullable|boolean',
+            'notes' => 'nullable|string|max:500', 'terms_accepted' => ((bool) setting('booking_terms_enabled') && trim((string) setting('booking_terms', '')) !== '') ? 'accepted' : 'nullable|boolean', 'marketing_opt_in' => 'nullable|boolean', 'whatsapp_opt_in' => 'nullable|boolean',
         ]);
         $a = $this->svc->create([
             'customer_name' => $d['name'], 'customer_phone' => $d['phone'], 'customer_email' => $d['email'] ?? null, 'starts_at' => $d['starts_at'],

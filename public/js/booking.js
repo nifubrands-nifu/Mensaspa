@@ -69,7 +69,7 @@ function step3() {
   $('#book').onclick = async () => {
     const b = $('#book'); b.disabled = true; $('#cErr').textContent = '';
     try {
-      const r = await pub('POST', '/api/public/bookings', {name: $('#cName').value, phone: $('#cPhone').value, email: $('#cEmail').value || null, notes: $('#cNote').value, marketing_opt_in: $('#cOpt').checked, whatsapp_opt_in: $('#cWa').checked, starts_at: S.date + ' ' + S.time, items: itemsJson()});
+      const r = await pub('POST', '/api/public/bookings', {name: $('#cName').value, phone: $('#cPhone').value, email: $('#cEmail').value || null, notes: $('#cNote').value, marketing_opt_in: $('#cOpt').checked, whatsapp_opt_in: $('#cWa').checked, terms_accepted: !!$('#termsAccept')?.checked, starts_at: S.date + ' ' + S.time, items: itemsJson()});
       S.booking = r; r.status === 'pending' && r.methods.length ? step4(r) : done(r);
     } catch (e) { $('#cErr').textContent = e.body && e.body.fields ? Object.values(e.body.fields)[0][0] : e.message; b.disabled = false; if (e.body && e.body.code === 'SLOT_TAKEN') { setTimeout(step2, 1800); } }
   };

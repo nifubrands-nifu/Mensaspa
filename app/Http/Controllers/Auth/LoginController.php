@@ -9,6 +9,7 @@ use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 
 class LoginController extends Controller
 {
@@ -19,7 +20,48 @@ class LoginController extends Controller
         if (Auth::check()) {
             return redirect(Auth::user()->homePath(request()->attributes->get('device')));
         }
-        return view('auth.login');
+        $background = (string) setting('login_brand_background', '');
+        $loginBackgroundUrl = null;
+        if ($background !== '') {
+            if (preg_match('~^https?://~i', $background)) {
+                $loginBackgroundUrl = $background;
+            } else {
+                $path = $this->brandingStoragePath($background);
+                if ($path !== '' && Storage::disk('public')->exists($path)) {
+                    $loginBackgroundUrl = route('login.branding-image');
+                }
+            }
+        }
+
+        return view('auth.login', compact('loginBackgroundUrl'));
+    }
+
+    /** Serve the configured public login image directly from Laravel storage. This also works
+     * when the deployment has not created the public/storage symlink. */
+    public function brandingImage()
+    {
+        $background = (string) setting('login_brand_background', '');
+        abort_if($background === '' || preg_match('~^https?://~i', $background), 404);
+        $path = $this->brandingStoragePath($background);
+        abort_if($path === '' || ! Storage::disk('public')->exists($path), 404);
+
+        return Storage::disk('public')->response($path, null, [
+            'Cache-Control' => 'public, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function brandingStoragePath(string $value): string
+    {
+        $path = ltrim(trim($value), '/');
+        foreach (['storage/app/public/', 'app/public/', 'public/storage/', 'storage/', 'public/'] as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                $path = substr($path, strlen($prefix));
+                break;
+            }
+        }
+
+        return $path;
     }
 
     /** PIN pad. Wrong PINs from one device slow down; a role decides whether a clock-in is needed first. */

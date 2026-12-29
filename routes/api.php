@@ -31,3 +31,6 @@ Route::prefix('webhooks/comms')->group(function () {
 // Safaricom callbacks live under a short neutral address: Safaricom refuses callback URLs that contain the word "mpesa".
 Route::match(['get', 'post'], 'cb/{token}', [WebhookController::class, 'byToken']);
 Route::post('cb/{token}/{kind}', [MpesaCallbackController::class, 'handle']);
+
+// ZKTeco ADMS push endpoint. The per-device bearer token is part of the URL; use HTTPS only.
+Route::post('attendance/zkteco/{token}', [\App\Http\Controllers\Admin\DeviceManagementController::class, 'admsPush'])->middleware('throttle:120,1');

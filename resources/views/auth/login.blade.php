@@ -2,18 +2,17 @@
 @section('title','Sign in')
 @section('body')
 <div class="login">
-  <div class="login__hero">
-    <img class="logo" src="/brand/logo-horizontal-dark.png" alt="MensaSpa">
-    <div>
-      <h1>Calm for your guests. Control for you.</h1>
-      <p>Appointments, till, commission, stock and loyalty in one place.</p>
-    </div>
-    <div class="sched">
-      <div class="sc"><b>Appointments</b>Book, move and check in from one calendar.</div>
-      <div class="sc"><b>Commission</b>Every therapist earns by their own rate, automatically.</div>
-      <div class="sc"><b>Loyalty</b>Points and tiers that clients can see and spend.</div>
-    </div>
+  @if(!empty($loginBackgroundUrl))
+  <div class="login__hero login__hero--image">
+    <img class="login__hero-image" src="{{ $loginBackgroundUrl }}" alt="{{ setting('business_name', 'Spa') }}" fetchpriority="high">
   </div>
+  @else
+  <div class="login__hero">
+    <img class="logo" src="{{ setting('login_brand_logo', setting('spa_logo')) ?: '/brand/logo-horizontal-dark.png' }}" alt="{{ setting('business_name', 'Spa') }}">
+    <div><h1>Calm for your guests. Control for you.</h1><p>Appointments, till, commission, stock and loyalty in one place.</p></div>
+    <div class="sched"><div class="sc"><b>Appointments</b>Book, move and check in from one calendar.</div><div class="sc"><b>Commission</b>Every therapist earns by their own rate, automatically.</div><div class="sc"><b>Loyalty</b>Points and tiers that clients can see and spend.</div></div>
+  </div>
+  @endif
   <div class="login__panel">
     <div class="tabs"><button id="tabPin" class="on" type="button">Staff PIN</button><button id="tabEmail" type="button">Email</button></div>
     <div id="pinBox">

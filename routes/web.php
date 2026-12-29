@@ -19,6 +19,7 @@ Route::post('/pair/forget', [Front\PairController::class, 'forget']);
 
 // ---- Sign in -------------------------------------------------------------------------------------
 Route::get('/login', [LoginController::class, 'show'])->name('login');
+Route::get('/login/branding-image', [LoginController::class, 'brandingImage'])->name('login.branding-image');
 Route::post('/login/pin', [LoginController::class, 'pin'])->middleware('throttle:20,1');
 Route::post('/login/email', [LoginController::class, 'email'])->middleware('throttle:10,1');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
@@ -70,6 +71,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/api/staff/clock', [Portal\PortalController::class, 'clock']);
     Route::get('/me', [Pos\PosController::class, 'me'])->name('me');
     Route::get('/receipt/{order}', [Pos\PosController::class, 'receipt'])->name('receipt');
+    Route::post('/receipt/{order}/print', [Pos\PosController::class, 'printReceipt'])->name('receipt.print');
 
     // JSON used by the till screens (session + CSRF header)
     Route::prefix('api')->group(function () {
@@ -143,7 +145,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // ---- Back office ------------------------------------------------------------------------------
-    Route::prefix('admin')->name('admin.')->middleware('adminnet', 'perm:reports.view|services.manage|staff.manage|inventory.manage|expenses.manage|customers.manage|settings.manage|payroll.manage')->group(function () {
+    Route::prefix('admin')->name('admin.')->middleware('adminnet', 'perm:reports.view|services.manage|staff.manage|attendance.manage|inventory.manage|expenses.manage|customers.manage|settings.manage|payroll.manage')->group(function () {
         Route::get('/', [Admin\DashboardController::class, 'index'])->name('home');
 
         Route::middleware('perm:roles.manage')->group(function () {
@@ -228,6 +230,24 @@ Route::middleware('auth')->group(function () {
 
         Route::get('settings', [Admin\SettingsController::class, 'index'])->name('settings')->middleware('perm:settings.manage');
         Route::post('settings', [Admin\SettingsController::class, 'save'])->middleware('perm:settings.manage');
+        Route::post('settings/branding', [Admin\SettingsController::class, 'uploadBranding'])->name('settings.branding')->middleware('perm:settings.manage');
+        Route::delete('settings/branding', [Admin\SettingsController::class, 'removeBranding'])->name('settings.branding.remove')->middleware('perm:settings.manage');
+        Route::get('devices/printers', [Admin\DeviceManagementController::class, 'printers'])->name('devices.printers')->middleware('perm:settings.manage');
+        Route::get('printer-setup', [Admin\DeviceManagementController::class, 'printers'])->name('printer-setup')->middleware('perm:settings.manage');
+        Route::get('devices/printers/{printer}/edit', [Admin\DeviceManagementController::class, 'editPrinter'])->name('devices.printers.edit')->middleware('perm:settings.manage');
+        Route::post('devices/printers', [Admin\DeviceManagementController::class, 'storePrinter'])->name('devices.printers.store')->middleware('perm:settings.manage');
+        Route::post('devices/printers/{printer}/test', [Admin\DeviceManagementController::class, 'testPrinter'])->name('devices.printers.test')->middleware('perm:settings.manage');
+        Route::post('devices/printers/{printer}/toggle', [Admin\DeviceManagementController::class, 'togglePrinter'])->name('devices.printers.toggle')->middleware('perm:settings.manage');
+        Route::post('devices/printers/{printer}/default', [Admin\DeviceManagementController::class, 'defaultPrinter'])->name('devices.printers.default')->middleware('perm:settings.manage');
+        Route::delete('devices/printers/{printer}', [Admin\DeviceManagementController::class, 'deletePrinter'])->name('devices.printers.delete')->middleware('perm:settings.manage');
+        Route::get('devices/attendance', [Admin\DeviceManagementController::class, 'attendance'])->name('devices.attendance')->middleware('perm:attendance.manage');
+        Route::get('devices/attendance/{device}/edit', [Admin\DeviceManagementController::class, 'editAttendance'])->name('devices.attendance.edit')->middleware('perm:attendance.manage');
+        Route::post('devices/attendance', [Admin\DeviceManagementController::class, 'storeAttendance'])->name('devices.attendance.store')->middleware('perm:attendance.manage');
+        Route::post('devices/attendance/{device}/map', [Admin\DeviceManagementController::class, 'mapUser'])->name('devices.attendance.map')->middleware('perm:attendance.manage');
+        Route::post('devices/attendance/{device}/test', [Admin\DeviceManagementController::class, 'testAttendance'])->name('devices.attendance.test')->middleware('perm:attendance.manage');
+        Route::delete('devices/attendance/{device}', [Admin\DeviceManagementController::class, 'removeAttendance'])->name('devices.attendance.delete')->middleware('perm:attendance.manage');
+        Route::post('attendance-device-punches/{p}/process', [Admin\DeviceManagementController::class, 'processPunch'])->name('devices.attendance.process')->middleware('perm:attendance.manage');
+        Route::post('settings/printer-test', [Admin\SettingsController::class, 'testPrinter'])->name('settings.printer-test')->middleware('perm:settings.manage');
 
         Route::get('payments', [Admin\PaymentSetupController::class, 'index'])->name('payments')->middleware('perm:payments.configure');
         Route::post('payments/{code}', [Admin\PaymentSetupController::class, 'save'])->middleware('perm:payments.configure');

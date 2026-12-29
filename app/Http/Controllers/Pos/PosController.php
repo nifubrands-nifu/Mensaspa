@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Pos;
 use App\Http\Controllers\Controller;
 use App\Models\Commission;
 use App\Models\Order;
+use App\Models\PrinterDevice;
+use App\Services\Printing\PrinterDriverRegistry;
 use App\Services\AttendanceService;
 use App\Services\OrderPresenter;
 use App\Services\ShiftService;
@@ -85,6 +87,39 @@ class PosController extends Controller
 
             return ['product' => $g->first()->product?->name, 'unit' => $g->first()->product?->unit, 'treatments' => $n, 'avg' => round($g->sum('actual_qty') / $n, 2), 'std' => round($g->sum('standard_qty') / $n, 2)];
         })->sortByDesc('treatments')->values()->all();
+    }
+
+
+    /** Dispatch a receipt to the configured default receipt printer. */
+    public function printReceipt(Order $order, PrinterDriverRegistry $registry)
+    {
+        $printer = PrinterDevice::where('active', true)->where('is_default', true)->where('category', 'receipt')->first();
+        if (! $printer) {
+            return back()->with('error', 'No active default receipt printer is configured. Use the browser Print option instead.');
+        }
+        try {
+            $order->load('items', 'payments');
+            $lines = [setting('business_name', 'MensaSpa'), setting('business_address', ''), setting('business_phone', ''), '--------------------------------', ($order->status === 'paid' ? 'RECEIPT ' : 'BILL ').$order->number, ($order->closed_at ?? $order->opened_at)->format('d M Y H:i'), '--------------------------------'];
+            foreach ($order->items as $item) {
+                $lines[] = substr($item->qty.' x '.$item->name, 0, 42);
+                $lines[] = '  '.money((int) $item->unit_price_cents * (float) $item->qty);
+            }
+            $lines[] = '--------------------------------';
+            $lines[] = 'Subtotal: '.money($order->subtotal_cents);
+            if ($order->discount_cents) $lines[] = 'Discount: -'.money($order->discount_cents);
+            if ($order->service_charge_cents) $lines[] = 'Service: '.money($order->service_charge_cents);
+            if ($order->tax_cents) $lines[] = setting('tax_label', 'Tax').': '.money($order->tax_cents);
+            $lines[] = 'TOTAL: '.money($order->payableCents());
+            $lines[] = '--------------------------------';
+            foreach ($order->payments->where('status', 'succeeded') as $payment) $lines[] = ucfirst($payment->provider).': '.money($payment->amount_cents);
+            $lines[] = setting('receipt_footer', 'Thank you for visiting.');
+            $result = $registry->resolve($printer)->print($printer, implode("\n", array_filter($lines, fn ($line) => $line !== null && $line !== '')) . "\n\n\n");
+            $printer->update(['status' => $result['status'], 'last_test_result' => 'dispatched', 'last_test_message' => 'Receipt '.$order->number.' dispatched; physical output is not confirmed.']);
+            return back()->with('status', 'Receipt dispatched to '.$printer->name.'. Physical output is not confirmed by the printer protocol.');
+        } catch (\Throwable $e) {
+            $printer->update(['status' => 'error', 'last_test_result' => 'failed', 'last_test_message' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
+        }
     }
 
     public function receipt(Order $order)

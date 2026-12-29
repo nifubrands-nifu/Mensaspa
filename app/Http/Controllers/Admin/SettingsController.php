@@ -7,6 +7,7 @@ use App\Services\AuditLogger;
 use App\Support\Money;
 use App\Support\Settings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class SettingsController extends Controller
 {
@@ -16,7 +17,8 @@ class SettingsController extends Controller
         return [
             'Business' => [
                 'business_name' => ['Business name', 'text'], 'business_phone' => ['Phone', 'text'], 'business_email' => ['Email', 'text'], 'business_address' => ['Address (on receipts)', 'text'],
-                'tax_pin' => ['Tax PIN (on receipts)', 'text'], 'currency' => ['Currency code', 'text'], 'currency_symbol' => ['Currency symbol', 'text'], 'receipt_footer' => ['Receipt footer', 'text'],
+                'tax_pin' => ['Tax PIN (on receipts)', 'text'], 'currency' => ['Currency code', 'text'], 'currency_symbol' => ['Currency symbol', 'text'], 'receipt_footer' => ['Receipt footer', 'text'], 'receipt_template' => ['Receipt template (editable plain text; tokens: {spa}, {address}, {phone}, {order}, {date}, {total}, {footer})', 'text'], 'receipt_paper_width' => ['Receipt paper width', 'select', ['58' => '58 mm', '80' => '80 mm']],
+                'printer_connection' => ['ESC/POS printer connection', 'select', ['browser' => 'Browser print (USB/network printer installed on workstation)', 'network' => 'Network ESC/POS printer']], 'printer_host' => ['Network printer IP / hostname', 'text'], 'printer_port' => ['Network printer port (usually 9100)', 'number'], 'printer_cut_paper' => ['Cut paper after receipt (printer must support cutter)', 'bool'],
             ],
             'Tax and service charge' => [
                 'tax_enabled' => ['Charge tax', 'bool'], 'tax_label' => ['Tax name', 'text'], 'tax_rate' => ['Tax rate (%)', 'number'],
@@ -58,7 +60,7 @@ class SettingsController extends Controller
             ],
             'Leaderboard and feedback' => [
                 'leaderboard_staff_can_see' => ['Staff can see the leaderboard', 'bool'], 'leaderboard_show_earnings' => ['Show money amounts on the leaderboard (off shows ranks and treatments only)', 'bool'],
-                'feedback_enabled' => ['Customers can rate their visit from a link', 'bool'], 'feedback_low_rating' => ['Alert the managers at this rating or below (out of 5)', 'number'], 'feedback_link_days' => ['The feedback link works for (days)', 'number'],
+                'feedback_enabled' => ['Customers can rate their visit from a link', 'bool'], 'spa_logo' => ['Default spa logo image path (fallback branding)', 'text'], 'login_brand_logo' => ['Login page logo (managed in Tools › Portal branding)', 'text'], 'login_brand_background' => ['Login page spa image / background (managed in Tools › Portal branding)', 'text'], 'booking_brand_logo' => ['Online booking portal logo (managed in Tools › Portal branding)', 'text'], 'feedback_brand_logo' => ['Customer feedback portal logo (managed in Tools › Portal branding)', 'text'], 'booking_brand_color' => ['Booking portal accent color', 'color'], 'feedback_brand_color' => ['Feedback portal accent color', 'color'], 'feedback_low_rating' => ['Alert the managers at this rating or below (out of 5)', 'number'], 'feedback_link_days' => ['The feedback link works for (days)', 'number'],
                 'po_approval_threshold_cents' => ['Purchase orders above this amount need an approver (0 = never)', 'money'],
             ],
             'Till, shifts and clock' => [
@@ -70,7 +72,7 @@ class SettingsController extends Controller
                 'booking_open_time' => ['Opening time', 'time'], 'booking_close_time' => ['Closing time', 'time'], 'booking_slot_minutes' => ['Start times every (minutes)', 'number'],
                 'booking_lead_hours' => ['Earliest booking, hours from now', 'number'], 'booking_max_days_ahead' => ['Furthest booking, days ahead', 'number'],
                 'booking_buffer_minutes' => ['Clean-up time when a service has none (minutes)', 'number'], 'booking_allow_any_staff' => ['Let clients choose "any available therapist"', 'bool'],
-                'booking_deposit_percent' => ['Deposit for online bookings (% of the price, if the service has no fixed deposit)', 'number'],
+                'booking_deposit_percent' => ['Deposit for online bookings (% of the price, if the service has no fixed deposit)', 'number'], 'booking_deposit_required' => ['Require customer downpayment before confirming online reservation', 'bool'], 'booking_terms_enabled' => ['Show booking terms and require customer acceptance', 'bool'], 'booking_terms' => ['Booking terms & conditions shown to customers', 'text'],
                 'booking_cancel_hours' => ['Free cancellation until (hours before)', 'number'], 'booking_notify_email' => ['Email confirmations and reminders', 'bool'],
                 'booking_notify_sms' => ['SMS confirmations and reminders (needs Africa\'s Talking keys in .env)', 'bool'], 'booking_reminder_hours' => ['Send the reminder (hours before, 0 = never)', 'number'],
             ],
@@ -80,6 +82,50 @@ class SettingsController extends Controller
     public function index()
     {
         return view('admin.settings', ['schema' => self::schema()]);
+    }
+
+    public function uploadBranding(Request $request)
+    {
+        $data = $request->validate(['logo' => 'required|image|mimes:png,jpg,jpeg,webp|max:5120', 'portal' => 'required|in:spa,login,login_background,booking,feedback']);
+        $path = $request->file('logo')->store('spa-branding', 'public');
+        $key = match ($data['portal']) { 'login' => 'login_brand_logo', 'login_background' => 'login_brand_background', 'booking' => 'booking_brand_logo', 'feedback' => 'feedback_brand_logo', default => 'spa_logo' };
+        $old = Settings::get($key);
+        if ($old && str_starts_with($old, '/storage/')) Storage::disk('public')->delete(substr($old, 9));
+        Settings::setMany([$key => '/storage/'.$path]);
+        AuditLogger::log('spa_branding_asset_uploaded', null, ['portal' => $data['portal'], 'setting' => $key]);
+        return back()->with('status', ucfirst(str_replace('_', ' ', $data['portal'])).' branding image uploaded and saved.');
+    }
+
+
+    public function removeBranding(Request $request)
+    {
+        $data = $request->validate(['portal' => 'required|in:spa,login,login_background,booking,feedback']);
+        $key = match ($data['portal']) { 'login' => 'login_brand_logo', 'login_background' => 'login_brand_background', 'booking' => 'booking_brand_logo', 'feedback' => 'feedback_brand_logo', default => 'spa_logo' };
+        $old = Settings::get($key);
+        if ($old && str_starts_with($old, '/storage/')) Storage::disk('public')->delete(substr($old, 9));
+        Settings::set($key, null);
+        AuditLogger::log('spa_branding_asset_removed', null, ['portal' => $data['portal']]);
+        return back()->with('status', 'Branding image removed. The default appearance is restored where applicable.');
+    }
+
+    public function testPrinter(Request $request)
+    {
+        $data = $request->validate(['printer_host' => 'required|string|max:255', 'printer_port' => 'required|integer|min:1|max:65535']);
+        $errno = 0; $errstr = '';
+        $socket = @fsockopen($data['printer_host'], (int) $data['printer_port'], $errno, $errstr, 3);
+        if (! $socket) {
+            return back()->with('error', 'Printer connection failed: '.$errstr.' ('.$errno.'). Check the IP, port and network.');
+        }
+        stream_set_timeout($socket, 3);
+        $sample = "\x1B@\x1Ba\x01".setting('business_name', 'MensaSpa')."\nESC/POS printer test\nConnection and text print OK\n".date('Y-m-d H:i:s')."\n\n\x1Ba\x00";
+        if (setting('printer_cut_paper')) { $sample .= "\x1DVA0"; }
+        $written = fwrite($socket, $sample);
+        fclose($socket);
+        if ($written === false || $written < strlen($sample)) {
+            return back()->with('error', 'Printer socket connected but the test data could not be fully sent.');
+        }
+        AuditLogger::log('escpos_printer_test_sent', null, ['host' => $data['printer_host'], 'port' => (int) $data['printer_port']]);
+        return back()->with('status', 'ESC/POS test receipt sent to '.$data['printer_host'].':'.$data['printer_port'].'. Check the printer output.');
     }
 
     public function save(Request $request)

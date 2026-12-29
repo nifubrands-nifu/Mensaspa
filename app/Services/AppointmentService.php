@@ -85,6 +85,7 @@ class AppointmentService
             $deposit = 0;
             if ($online) {
                 $pct = (float) setting('booking_deposit_percent', 0);
+                if (setting('booking_deposit_required', false) && $pct <= 0) { $pct = 20.0; }
                 $deposit = (int) collect($plan)->sum(fn ($p) => (int) $p['service']->deposit_cents);
                 if ($deposit === 0 && $pct > 0) {
                     $deposit = (int) round($total * $pct / 100);
