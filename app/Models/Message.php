@@ -10,7 +10,7 @@ class Message extends Model
 
     protected function casts(): array
     {
-        return ['fallback' => 'array', 'sent_at' => 'datetime', 'delivered_at' => 'datetime', 'read_at' => 'datetime'];
+        return ['fallback' => 'array', 'payload' => 'array', 'segments' => 'integer', 'sent_at' => 'datetime', 'delivered_at' => 'datetime', 'read_at' => 'datetime'];
     }
 
     public function customer()
