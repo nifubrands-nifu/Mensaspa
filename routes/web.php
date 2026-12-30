@@ -41,6 +41,9 @@ Route::post('/feedback/{token}', [Front\FeedbackController::class, 'submit'])->m
 // ---- Customer loyalty wallet -----------------------------------------------------------------------
 Route::get('/wallet/{token}', [Front\CustomerWalletController::class, 'show'])->name('wallet.show')->middleware('throttle:20,1');
 Route::post('/wallet/{token}/gift-cards', [Front\CustomerWalletController::class, 'requestGiftCard'])->name('wallet.gift-cards.store')->middleware('throttle:10,1');
+Route::get('/gift-card/checkout/{token}', [Pos\GiftCardCheckoutController::class, 'show'])->name('gift-card.checkout.show')->middleware('throttle:30,1');
+Route::post('/gift-card/checkout/{token}', [Pos\GiftCardCheckoutController::class, 'authorize'])->name('gift-card.checkout.authorize')->middleware('throttle:10,1');
+Route::get('/gift-card/checkout/{token}/status', [Pos\GiftCardCheckoutController::class, 'publicStatus'])->middleware('throttle:60,1');
 
 // ---- Public online booking ------------------------------------------------------------------------
 Route::get('/book', [BookingController::class, 'index'])->name('book');
@@ -117,6 +120,11 @@ Route::middleware('auth')->group(function () {
 
         Route::get('payment-methods', [Pos\PaymentApi::class, 'methods']);
         Route::post('orders/{order}/payments', [Pos\PaymentApi::class, 'charge']);
+        Route::post('gift-cards/lookup', [Pos\GiftCardApi::class, 'lookup']);
+        Route::post('orders/{order}/gift-cards/redeem', [Pos\GiftCardApi::class, 'redeem']);
+        Route::post('orders/{order}/gift-card-checkouts', [Pos\GiftCardCheckoutController::class, 'create']);
+        Route::get('orders/{order}/gift-card-checkouts/{sessionId}', [Pos\GiftCardCheckoutController::class, 'poll']);
+        Route::post('orders/{order}/gift-card-checkouts/{sessionId}/consume', [Pos\GiftCardCheckoutController::class, 'consume']);
         Route::get('payments/{payment}', [Pos\PaymentApi::class, 'show']);
         Route::post('payments/{payment}/cancel', [Pos\PaymentApi::class, 'cancel']);
         Route::post('payments/{payment}/refund', [Pos\PaymentApi::class, 'refund']);

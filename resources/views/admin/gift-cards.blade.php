@@ -13,12 +13,12 @@
         <td>{{ $card->buyer?->name ?? '—' }}</td>
         <td>{{ $card->recipient_name }}<small class="muted" style="display:block">{{ $card->recipient_phone }}</small></td>
         <td>{{ money($card->initial_value_cents) }}</td>
-        <td><span class="badge">{{ str_replace('_',' ',ucfirst($card->status)) }}</span></td>
+        <td><span class="badge">{{ str_replace('_',' ',ucfirst($card->status)) }}</span>@foreach($card->paymentAttempts as $attempt)<small class="muted" style="display:block">{{ strtoupper($attempt->provider) }} {{ ucfirst($attempt->status) }} · {{ money($attempt->amount_cents) }}{{ $attempt->receipt ? ' · '.$attempt->receipt : '' }}</small>@endforeach</td>
         <td>{{ $card->created_at->format('d M Y H:i') }}</td>
         <td>
           @if($card->status === 'pending_payment')
           <form method="post" action="{{ route('admin.gift-cards.confirm-payment',$card) }}" style="display:grid;gap:6px;min-width:210px">@csrf
-            <select name="payment_provider" required><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank</option><option value="other">Other</option></select>
+            <select name="payment_provider" required><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank</option><option value="other">Other</option></select>
             <input name="payment_reference" placeholder="Payment reference" required maxlength="120">
             <button class="btn sm primary" type="submit">Confirm payment & activate</button>
           </form>

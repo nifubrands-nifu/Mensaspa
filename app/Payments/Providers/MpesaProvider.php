@@ -166,14 +166,18 @@ class MpesaProvider extends AbstractProvider
             return null;
         }
         $receipt = null;
+        $amountCents = null;
         foreach ((array) ($cb['CallbackMetadata']['Item'] ?? []) as $item) {
-            if (($item['Name'] ?? '') === 'MpesaReceiptNumber') {
-                $receipt = (string) ($item['Value'] ?? '');
-            }
+            if (($item['Name'] ?? '') === 'MpesaReceiptNumber') $receipt = (string) ($item['Value'] ?? '');
+            if (($item['Name'] ?? '') === 'Amount' && is_numeric($item['Value'] ?? null)) $amountCents = (int) round((float) $item['Value'] * 100);
         }
 
-        // Unsigned, so the core re-checks with status() before it trusts a success.
-        return new WebhookEvent($cb['CheckoutRequestID'], $this->fromCode((string) ($cb['ResultCode'] ?? ''), (string) ($cb['ResultDesc'] ?? ''), $cb['CheckoutRequestID'], $receipt));
+        // Unsigned callback: provider status is re-queried before success is trusted.
+        $result = $this->fromCode((string) ($cb['ResultCode'] ?? ''), (string) ($cb['ResultDesc'] ?? ''), $cb['CheckoutRequestID'], $receipt);
+        if ($result->status === PaymentResult::SUCCEEDED && $amountCents !== null) {
+            $result = PaymentResult::succeeded($result->reference, $result->message, $result->meta, $receipt, $amountCents);
+        }
+        return new WebhookEvent($cb['CheckoutRequestID'], $result);
     }
 
     // ------------------------------------------------------------------------------------------ B2C (wages) and C2B (paybill / till)

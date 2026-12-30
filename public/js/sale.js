@@ -304,7 +304,7 @@ $('#aCharge').onclick = async () => {
   payModal();
 };
 async function payModal(prevMsg) {
-  const methods = (await api('GET', '/api/payment-methods')).methods; const o = S.order; const T = o.totals;
+  const methods = (await api('GET', '/api/payment-methods')).methods; methods.push({code:'gift_card',label:'Gift Card / Scan',fields:[]}); const o = S.order; const T = o.totals;
   const st = {method: null, idem: null};
   const m = modal({title: 'Payment', size: 'wide', body: '', onClose: () => { if (S.order && S.order.status === 'paid') location.href = '/pos/sale'; }});
   const draw = () => {
@@ -313,30 +313,45 @@ async function payModal(prevMsg) {
       ${T.tip_cents ? `<div class="center muted">includes a tip of ${money(T.tip_cents)}</div>` : '<div class="center"><button class="linkbtn" id="pTip">Add a tip</button></div>'}
       <div class="methods">${methods.map(x => `<button data-m="${x.code}" class="${x.code === st.method ? 'on' : ''}" ${x.needs_customer && !S.order.customer ? 'disabled title="Add the client first"' : ''}>${esc(x.label)}${x.code === 'loyalty' && S.order.customer ? `<div class="muted" style="font-weight:500">${S.order.customer.points} pts</div>` : ''}</button>`).join('')}</div>
       <div id="mForm">${meth ? methodForm(meth, T) : '<div class="muted center">Choose how the guest is paying.</div>'}</div>`);
-    m.setFooter(meth ? `<button class="btn" id="pCancel">Close</button><button class="btn green lg" id="pGo">Take ${meth.code === 'loyalty' ? 'points' : 'payment'}</button>` : '<button class="btn" id="pCancel">Close</button>');
+    m.setFooter(meth ? `<button class="btn" id="pCancel">Close</button>${meth.code === 'gift_card' ? '<button class="btn green lg" id="pGo">Redeem entered code</button>' : `<button class="btn green lg" id="pGo">Take ${meth.code === 'loyalty' ? 'points' : 'payment'}</button>`}` : '<button class="btn" id="pCancel">Close</button>');
+    if (meth && meth.code === 'gift_card') { const go = $('#pGo', m.el); if (go) go.style.display = 'none'; }
   };
   const methodForm = (x, T) => {
     let f = '';
     if (x.code === 'cash') {
       const due = T.due_cents; const up = [...new Set([due, Math.ceil(due / 10000) * 10000, Math.ceil(due / 50000) * 50000, Math.ceil(due / 100000) * 100000])].filter(v => v >= due);
       f += `<div class="quick">${up.map(v => `<button data-t="${v / 100}">${v === due ? 'Exact ' : ''}${money(v)}</button>`).join('')}</div><label class="f"><span>Cash handed over</span><input type="number" id="f_tendered" step="0.01" min="0" value="${due / 100}" inputmode="decimal"></label><div id="chg" class="muted"></div>`;
+    } else if (x.code === 'gift_card') {
+      f += `<div class="methods"><button type="button" data-gift-mode="qr">Customer scans POS QR</button><button type="button" data-gift-mode="manual">Enter code at POS</button></div><div id="giftQrArea"><p class="muted center">Display a secure checkout QR for the customer to scan with their phone. No POS camera required.</p><button type="button" class="btn primary" id="giftQrStart">Generate customer QR</button><div id="giftQrResult" class="center"></div></div><div id="giftManualArea" style="display:none"><label class="f"><span>Gift card code (scan barcode or type manually)</span><input type="text" id="f_gift_code" autocomplete="off" autocapitalize="characters" placeholder="GC-XXXX-XXXX"></label><label class="f"><span>Amount to redeem (KES; partial redemption supported)</span><input type="number" id="f_amount" step="0.01" min="0.01" value="${T.due_cents / 100}" inputmode="decimal"></label><div class="muted">The code and balance are validated by the server. Apply a partial amount to split tender.</div></div>`;
     } else if (x.code === 'loyalty') {
       const c = S.order.customer; const pv = S.catalog.settings.point_value_cents; const need = Math.ceil(T.due_cents / pv); const max = Math.min(c ? c.points : 0, need);
       f += `<p>${esc(c ? c.name : '')} has <b>${c ? c.points : 0}</b> points. Each point pays ${money(pv)}.</p><label class="f"><span>Points to use (up to ${max})</span><input type="number" id="f_points" min="1" max="${max}" step="1" value="${max}" inputmode="numeric"></label><div id="ptv" class="muted"></div>`;
     } else {
       f += (x.fields || []).map(fl => `<label class="f"><span>${esc(fl.label)}</span><input type="${fl.type === 'number' ? 'number' : 'text'}" id="f_${fl.key}" placeholder="${esc(fl.placeholder || '')}" ${fl.key === 'phone' && S.order.customer && S.order.customer.phone ? `value="${esc(S.order.customer.phone)}"` : ''} autocomplete="off"></label>`).join('');
     }
-    if (x.code !== 'loyalty') f += `<label class="f"><span>Amount (leave as is to pay it all)</span><input type="number" id="f_amount" step="0.01" min="0" value="${T.due_cents / 100}" inputmode="decimal"></label>`;
+    if (x.code !== 'loyalty' && x.code !== 'gift_card') f += `<label class="f"><span>Amount (leave as is to pay it all)</span><input type="number" id="f_amount" step="0.01" min="0" value="${T.due_cents / 100}" inputmode="decimal"></label>`;
     return f;
   };
   const wire = () => {
-    const t = $('#f_tendered', m.el), a = $('#f_amount', m.el), p = $('#f_points', m.el);
+    const t = $('#f_tendered', m.el), a = $('#f_amount', m.el), p = $('#f_points', m.el), gc = $('#f_gift_code', m.el);
+    if (gc) { gc.addEventListener('change', async () => { try { const r = await api('POST', '/api/gift-cards/lookup', {code: gc.value.trim()}); if (a) a.value = Math.min(S.order.totals.due_cents, r.gift_card.balance_cents) / 100; toast(`Gift card balance ${money(r.gift_card.balance_cents)} · redeem amount updated`, 'ok'); } catch (e) {} }); gc.focus(); }
     const upd = () => { if (t && a) { const ch = Math.round(t.value * 100) - Math.min(Math.round(a.value * 100), S.order.totals.due_cents); $('#chg', m.el).innerHTML = ch >= 0 ? `Change to give: <b>${money(ch)}</b>` : '<span style="color:var(--bad)">Not enough cash.</span>'; } if (p) $('#ptv', m.el).textContent = '= ' + money(p.value * S.catalog.settings.point_value_cents); };
     [t, a, p].forEach(x => x && x.addEventListener('input', upd)); upd();
   };
   m.el.addEventListener('click', async e => {
     const mb = e.target.closest('[data-m]'); if (mb) { st.method = mb.dataset.m; st.idem = uuid(); prevMsg = null; draw(); wire(); return; }
     const tq = e.target.closest('[data-t]'); if (tq) { $('#f_tendered', m.el).value = tq.dataset.t; $('#f_tendered', m.el).dispatchEvent(new Event('input')); return; }
+    const giftMode = e.target.closest('[data-gift-mode]');
+    if (giftMode) { const qr = giftMode.dataset.giftMode === 'qr'; $('#giftQrArea', m.el).style.display = qr ? '' : 'none'; $('#giftManualArea', m.el).style.display = qr ? 'none' : ''; $('#pGo', m.el).style.display = qr ? 'none' : ''; return; }
+    if (e.target.closest('#giftQrStart')) {
+      const start = $('#giftQrStart', m.el); start.disabled = true; start.textContent = 'Creating secure checkout…';
+      try {
+        const session = await api('POST', `/api/orders/${S.order.id}/gift-card-checkouts`, {});
+        $('#giftQrResult', m.el).innerHTML = `<img alt="Customer gift-card checkout QR" style="width:260px;max-width:100%;background:white;padding:12px;border-radius:12px" src="${session.qr_data_uri}"><p><b>Customer: scan with your phone</b></p><p class="muted">Secure session · expires in 5 minutes</p><p><a href="${esc(session.checkout_url)}" target="_blank" rel="noopener">Open checkout link</a></p><div class="flash" id="giftQrStatus">Waiting for customer authorization…</div>`;
+        let finished = false; const poll = async () => { if (finished || !m.el.isConnected) return; try { const st = await api('GET', `/api/orders/${S.order.id}/gift-card-checkouts/${session.session_id}`, undefined, {quiet:true}); if (st.status === 'authorized') { finished = true; $('#giftQrStatus', m.el).textContent = 'Customer confirmed. Applying gift card…'; try { const r = await api('POST', `/api/orders/${S.order.id}/gift-card-checkouts/${session.session_id}/consume`, {}); S.order = r.order; renderTicket(); m.close(); if (S.order.status === 'paid') return successView({provider:'gift_card',amount_cents:r.redeemed_cents,status:'succeeded'}); return payModal(`Customer gift-card payment applied: ${money(r.redeemed_cents)}. Remaining due: ${money(S.order.totals.due_cents)}.`); } catch (err) { $('#giftQrStatus', m.el).textContent = 'Redemption was rejected. Review the message and start a new QR checkout.'; return; } } if (st.status === 'expired' || st.status === 'completed') { finished = true; $('#giftQrStatus', m.el).textContent = 'Checkout session closed. Generate a new QR if needed.'; return; } } catch (err) {} setTimeout(poll, 2200); }; poll();
+      } catch (err) { start.disabled = false; start.textContent = 'Generate customer QR'; }
+      return;
+    }
     if (e.target.closest('#pCancel')) return m.close();
     if (e.target.closest('#pTip')) { m.close(); return $('#bTip').click(); }
     if (e.target.closest('#pGo')) {
@@ -346,6 +361,11 @@ async function payModal(prevMsg) {
       const amount = $('#f_amount', m.el) ? $('#f_amount', m.el).value : 0;
       $('#pGo', m.el).disabled = true;
       try {
+        if (x.code === 'gift_card') {
+          const code = $('#f_gift_code', m.el)?.value?.trim(); if (!code) { $('#pGo', m.el).disabled = false; return toast('Scan or enter a gift card code.', 'bad'); }
+          const r = await api('POST', `/api/orders/${S.order.id}/gift-cards/redeem`, {code, amount, idempotency_key: st.idem});
+          S.order = r.order; renderTicket(); m.close(); if (S.order.status === 'paid') return successView({provider:'gift_card',amount_cents:r.redeemed_cents,status:'succeeded'}); return payModal(`Gift card applied: ${money(r.redeemed_cents)}. Remaining due: ${money(S.order.totals.due_cents)}.`);
+        }
         const r = await api('POST', `/api/orders/${S.order.id}/payments`, {provider: x.code, amount, fields}, {idem: st.idem});
         S.order = r.order; renderTicket(); await afterPayment(r.payment, m, methods, x);
       } catch (er) { $('#pGo', m.el) && ($('#pGo', m.el).disabled = false); }

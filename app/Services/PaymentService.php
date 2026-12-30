@@ -7,6 +7,8 @@ use App\Models\Appointment;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
+use App\Models\GiftCard;
+use App\Models\GiftCardTransaction;
 use App\Models\Staff;
 use App\Payments\PaymentManager;
 use App\Payments\PaymentRequest;
@@ -194,6 +196,28 @@ class PaymentService
         if ($p->status !== 'succeeded') {
             return;
         }
+        if ($p->kind === 'gift_card' && $p->gift_card_id) {
+            DB::transaction(function () use ($p) {
+                $card = GiftCard::whereKey($p->gift_card_id)->lockForUpdate()->first();
+                if (! $card || ! in_array($card->status, ['pending_payment', 'cancelled'], true)) return;
+                if (! empty($p->meta['payment_amount_mismatch'])) {
+                    $this->event($p, 'gift_card_activation_blocked_amount_mismatch', ['expected_cents' => (int) $p->amount_cents, 'callback_amount_cents' => (int) ($p->meta['callback_amount_cents'] ?? 0)]);
+                    return;
+                }
+                // Only verified provider success reaches afterSettled; lock + pending-state check make callbacks idempotent.
+                $card->update(['status' => 'active', 'balance_cents' => $card->initial_value_cents, 'paid_at' => now(), 'payment_provider' => $p->provider, 'payment_reference' => $p->receipt ?: $p->reference]);
+                GiftCardTransaction::firstOrCreate(['payment_id' => $p->id], [
+                    'gift_card_id' => $card->id, 'type' => 'issue', 'amount_cents' => $card->initial_value_cents,
+                    'balance_after_cents' => $card->balance_cents, 'reference' => $p->receipt ?: $p->reference, 'note' => 'Gift card payment verified by provider',
+                ]);
+            });
+            $card = GiftCard::with('recipient')->find($p->gift_card_id);
+            if ($card?->recipient) {
+                if (! $card->recipient->loyalty_enrolled_at) $card->recipient->forceFill(['loyalty_enrolled_at' => now()])->save();
+                app(LoyaltyService::class)->ensureWallet($card->recipient);
+            }
+            return;
+        }
         if ($p->kind === 'deposit' && $p->appointment_id) {
             $a = Appointment::find($p->appointment_id);
             if ($a) {
@@ -256,8 +280,16 @@ class PaymentService
             $verified = PaymentResult::pending($p->reference, 'Could not verify yet.');
         }
         // A failure reported by the callback is taken as it stands; a success must be confirmed by the provider.
-        if ($verified->status === PaymentResult::PENDING && $e->result && $e->result->status === PaymentResult::FAILED) {
+        if ($verified->status === PaymentResult::SUCCEEDED && $e->result?->amountCents !== null && (int) $e->result->amountCents !== (int) $p->amount_cents) {
+            $p->meta = array_merge($p->meta ?? [], ['payment_amount_mismatch' => true, 'callback_amount_cents' => (int) $e->result->amountCents]);
+            $p->save();
+            $this->event($p, 'provider_amount_mismatch', ['expected_cents' => (int) $p->amount_cents, 'callback_amount_cents' => (int) $e->result->amountCents]);
+            $verified = PaymentResult::failed('M-Pesa confirmed a different amount. Gift card activation is blocked pending reconciliation.', $p->reference);
+        } elseif ($verified->status === PaymentResult::PENDING && $e->result && $e->result->status === PaymentResult::FAILED) {
             $verified = $e->result;
+        } elseif ($verified->status === PaymentResult::SUCCEEDED && $e->result?->receipt) {
+            // Preserve callback receipt only after provider status independently confirms success.
+            $verified = PaymentResult::succeeded($verified->reference, $verified->message ?: 'Provider confirmed payment.', $verified->meta, $e->result->receipt, $verified->amountCents);
         }
         $p = $this->settle($p, $verified);
         $this->afterSettled($p);

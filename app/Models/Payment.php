@@ -13,6 +13,11 @@ class Payment extends Model
         return ['meta' => 'array', 'completed_at' => 'datetime'];
     }
 
+    public function giftCard()
+    {
+        return $this->belongsTo(GiftCard::class);
+    }
+
     public function order()
     {
         return $this->belongsTo(Order::class);

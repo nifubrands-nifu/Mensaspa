@@ -50,3 +50,14 @@
 - Browser/PDF printing requires workstation/browser handling. Windows spooler, USB and serial require a trusted local Electron/Windows bridge and are not claimed as working server-side drivers.
 - ZKTeco ADMS ingestion currently accepts JSON `records`/`data` arrays containing a device user field (`pin`, `user_id` or `device_user_id`) and a timestamp field (`time` or `timestamp`). ZKTeco model/firmware payloads vary. Configure and test the exact device payload before production. TCP reachability is not a successful ZKTeco handshake; SDK/native pull support requires the matching vendor SDK or a local agent.
 - Imported punches remain pending until mapped and manually processed with a selected clock-in or clock-out direction. This avoids blindly converting first/last punches. Validate shift, overnight and multiple-punch scenarios before payroll approval.
+
+
+## Gift Card M-Pesa STK & POS Redemption (2026-12-30)
+
+- Added wallet M-Pesa STK Push for gift-card purchases, linked to the existing Daraja payment pipeline.
+- Gift cards stay non-spendable until the provider callback is independently checked against Daraja status; activation and issue-ledger creation are transaction-safe and callback-idempotent.
+- Daraja callback receipt and amount are captured; a confirmed amount mismatch is flagged and blocks gift-card activation pending reconciliation.
+- Manual Back Office confirmation cannot bypass an active/successful STK payment. Offline cash/card/bank confirmation remains available for non-STK purchases.
+- Added POS Gift Card / Scan tender, authenticated lookup, QR code display in wallet, keyboard-wedge scanner support, partial redemptions, split tender, transaction history, balance checks, expiry checks, row locking, and idempotency keys.
+- Added feature tests for verified activation idempotency and partial redemption/replay protection.
+- Source validation: PHP syntax lint and Node JS syntax check passed. Laravel feature suite and live Daraja callbacks not run because Composer vendor dependencies, database credentials, and M-Pesa environment credentials/hardware are not present in this upload sandbox.

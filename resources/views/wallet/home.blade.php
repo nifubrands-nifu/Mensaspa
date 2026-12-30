@@ -48,8 +48,9 @@
           @if(setting('gift_card_brand_logo'))<img src="{{ brand_image_url(setting('gift_card_brand_logo')) }}" alt="{{ $brand }}" style="max-width:130px;max-height:42px;object-fit:contain">@endif
           <strong style="display:block;margin-top:8px">{{ setting('gift_card_title',$brand.' Gift Card') }}</strong>
           @if(setting('gift_card_message'))<div style="color:{{ setting('gift_card_accent_color','#fd6e88') }};font-size:12px">{{ setting('gift_card_message') }}</div>@endif<div style="font-size:25px;font-weight:800;margin:7px 0">{{ money($card->balance_cents) }}</div>
-          <div style="font-size:13px;color:#64748b">Code: {{ $card->code }}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div style="font-size:13px;color:#64748b">Code: <strong>{{ $card->code }}</strong></div><img src="{{ $card->qr_data_uri }}" alt="Gift card QR code" style="width:76px;height:76px;background:white;border-radius:8px;padding:4px"></div>
           @if($card->expires_at)<small>Expires {{ $card->expires_at->format('d M Y') }}</small>@endif
+          @foreach($card->transactions as $tx)<small style="display:block;margin-top:5px;opacity:.85">{{ $tx->created_at->format('d M Y H:i') }} · {{ ucfirst($tx->type) }} · {{ money($tx->amount_cents) }} · Balance {{ money($tx->balance_after_cents) }}</small>@endforeach
           </div>
         </div>
       @empty <p style="color:#64748b">Gift cards assigned to your customer account will appear here.</p> @endforelse
@@ -57,7 +58,7 @@
         <h3 style="font-size:16px;margin:18px 0 8px">Gift cards you sent</h3>
         @foreach($customer->giftCardsPurchased as $sent)
           <div style="padding:10px 0;border-bottom:1px solid #edf0f3;display:flex;justify-content:space-between;gap:12px">
-            <span><strong>{{ $sent->recipient_name }}</strong><small style="display:block;color:#64748b">{{ $sent->recipient_phone }} · {{ $sent->code }}</small></span>
+            <span><strong>{{ $sent->recipient_name }}</strong><small style="display:block;color:#64748b">{{ $sent->recipient_phone }} · {{ $sent->code }}</small><small style="display:block;color:#64748b">Value {{ money($sent->initial_value_cents) }} · Balance {{ money($sent->balance_cents) }}</small><img src="{{ $sent->qr_data_uri }}" alt="Gift card QR code" style="width:76px;height:76px;background:white;border-radius:8px;padding:4px;margin-top:6px">@foreach($sent->paymentAttempts as $attempt)<small style="display:block;color:#64748b">Payment {{ ucfirst($attempt->status) }} · {{ money($attempt->amount_cents) }}{{ $attempt->receipt ? ' · Receipt '.$attempt->receipt : '' }}</small>@endforeach @foreach($sent->transactions as $tx)<small style="display:block;color:#64748b">{{ $tx->created_at->format('d M Y H:i') }} · {{ ucfirst($tx->type) }} · {{ money($tx->amount_cents) }} · Balance {{ money($tx->balance_after_cents) }}</small>@endforeach</span>
             <span style="font-size:12px;color:#64748b">{{ str_replace('_',' ',ucfirst($sent->status)) }}</span>
           </div>
         @endforeach
@@ -67,11 +68,12 @@
       <form method="post" action="{{ url('/wallet/'.request()->route('token').'/gift-cards') }}" style="display:grid;gap:10px">@csrf
         <input name="recipient_name" placeholder="Recipient name" required maxlength="120" style="padding:12px;border:1px solid #cbd5e1;border-radius:10px">
         <input name="recipient_phone" placeholder="Recipient phone number" required style="padding:12px;border:1px solid #cbd5e1;border-radius:10px">
+        <input name="payer_phone" placeholder="Your M-Pesa number (e.g. 07xx xxx xxx)" value="{{ old('payer_phone',$customer->wallet_phone ?: $customer->phone) }}" required style="padding:12px;border:1px solid #cbd5e1;border-radius:10px">
         <input name="amount" type="number" min="100" max="100000" step="1" placeholder="Gift value (KES)" required style="padding:12px;border:1px solid #cbd5e1;border-radius:10px">
         <textarea name="message" placeholder="Personal message (optional)" maxlength="500" style="padding:12px;border:1px solid #cbd5e1;border-radius:10px"></textarea>
-        <button style="padding:13px;border:0;border-radius:10px;background:#072d59;color:white;font-weight:700">Continue gift card request</button>
+        <button style="padding:13px;border:0;border-radius:10px;background:#072d59;color:white;font-weight:700">Buy gift card · Send M-Pesa STK Push</button>
       </form>
-      <p style="font-size:11px;color:#64748b;margin-top:10px">Gift cards remain pending until payment is confirmed by the business.</p>
+      <p style="font-size:11px;color:#64748b;margin-top:10px">Your phone receives an M-Pesa STK prompt. Gift cards activate only after a verified Safaricom payment callback or payment status check.</p>
     </section>
     <section id="reviews" style="background:white;border-radius:18px;padding:20px;margin:14px 0">
       <h2 style="font-size:19px;margin:0 0 12px">Review a recent visit</h2>

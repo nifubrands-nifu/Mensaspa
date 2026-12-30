@@ -16,4 +16,5 @@ class GiftCard extends Model
     public function buyer() { return $this->belongsTo(Customer::class, 'buyer_customer_id'); }
     public function recipient() { return $this->belongsTo(Customer::class, 'recipient_customer_id'); }
     public function transactions() { return $this->hasMany(GiftCardTransaction::class); }
+    public function paymentAttempts() { return $this->hasMany(Payment::class); }
 }
