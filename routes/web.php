@@ -76,6 +76,9 @@ Route::middleware('auth')->group(function () {
         Route::get('more', [Portal\PortalController::class, 'more'])->name('more');
     });
     Route::post('/api/staff/clock', [Portal\PortalController::class, 'clock']);
+    // Printer workstation agents authenticate with the printer-specific bearer token.
+    Route::get('/api/printer-bridge/jobs/next', [\App\Http\Controllers\Api\PrinterBridgeController::class, 'next']);
+    Route::post('/api/printer-bridge/jobs/{jobId}/ack', [\App\Http\Controllers\Api\PrinterBridgeController::class, 'acknowledge']);
     Route::get('/me', [Pos\PosController::class, 'me'])->name('me');
     Route::get('/receipt/{order}', [Pos\PosController::class, 'receipt'])->name('receipt');
     Route::post('/receipt/{order}/print', [Pos\PosController::class, 'printReceipt'])->name('receipt.print');
