@@ -48,7 +48,7 @@ class EtimsController extends Controller
             foreach ((array) $request->input($key, []) as $id => $f) {
                 $m = $model::find($id);
                 if ($m) {
-                    $m->forceFill(['etims_class_code' => $f['class'] ?: null, 'etims_tax_code' => in_array($f['tax'] ?? 'B', ['A', 'B', 'C', 'D', 'E'], true) ? $f['tax'] : 'B', 'etims_pkg_unit' => $f['pkg'] ?: 'NT', 'etims_qty_unit' => $f['qty'] ?: 'U'])->save();
+                    $m->forceFill(['etims_class_code' => $f['class'] ?: null, 'etims_tax_code' => in_array($f['tax'] ?? 'B', ['A', 'B', 'C', 'D', 'E'], true) ? $f['tax'] : 'B', 'etims_pkg_unit' => $f['pkg'] ?: 'NT', 'etims_qty_unit' => $f['qty'] ?: 'U', 'etims_enabled' => isset($f['enabled'])])->save();
                 }
             }
         }

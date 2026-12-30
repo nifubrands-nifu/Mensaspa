@@ -144,7 +144,7 @@ class EtimsService
     /** A paid sale: create the numbered invoice and send it. */
     public function enqueue(Order $order): ?EtimsInvoice
     {
-        if (! $this->enabled() || $this->cfg('auto_submit', 'yes') === 'no') {
+        if (! $this->enabled() || $this->cfg('auto_submit', 'yes') === 'no' || ($order->etims_mode ?? 'non_fiscal') !== 'fiscal') {
             return null;
         }
         if (EtimsInvoice::where('order_id', $order->id)->where('type', 'S')->exists()) {
@@ -210,6 +210,7 @@ class EtimsService
         $lines = [];
         foreach ($o->items as $it) {
             $m = $it->type === 'service' ? Service::withTrashed()->find($it->service_id) : Product::withTrashed()->find($it->product_id);
+            if ($m && ! (bool) ($m->etims_enabled ?? true)) { continue; }
             $code = (! $taxOn || $it->tax_exempt) ? 'A' : ($m?->etims_tax_code ?: 'B');
             $rate = $this->rateFor($code);
             $net = (int) ($nets[$it->id] ?? $it->line_cents);

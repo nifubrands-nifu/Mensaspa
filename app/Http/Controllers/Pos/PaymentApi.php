@@ -25,7 +25,8 @@ class PaymentApi extends Controller
 
     public function charge(Request $r, Order $order)
     {
-        $d = $r->validate(['provider' => 'required|string', 'amount' => 'nullable|numeric|min:0', 'fields' => 'nullable|array']);
+        $d = $r->validate(['provider' => 'required|string', 'amount' => 'nullable|numeric|min:0', 'fields' => 'nullable|array', 'etims_mode' => 'nullable|in:fiscal,non_fiscal']);
+        if (isset($d['etims_mode']) && $order->isEditable()) { $order->forceFill(['etims_mode' => $d['etims_mode']])->save(); }
         $fields = $d['fields'] ?? [];
         if (isset($fields['tendered'])) {
             $fields['tendered_cents'] = Money::toCents($fields['tendered']);

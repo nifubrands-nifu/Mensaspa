@@ -305,13 +305,13 @@ $('#aCharge').onclick = async () => {
 };
 async function payModal(prevMsg) {
   const methods = (await api('GET', '/api/payment-methods')).methods; methods.push({code:'gift_card',label:'Gift Card / Scan',fields:[]}); const o = S.order; const T = o.totals;
-  const st = {method: null, idem: null};
+  const st = {method: null, idem: null, etimsMode: 'non_fiscal'};
   const m = modal({title: 'Payment', size: 'wide', body: '', onClose: () => { if (S.order && S.order.status === 'paid') location.href = '/pos/sale'; }});
   const draw = () => {
     const T = S.order.totals; const meth = methods.find(x => x.code === st.method);
     m.setBody(`${prevMsg ? `<div class="flash ok">${esc(prevMsg)}</div>` : ''}<div class="center muted">${T.paid_cents ? 'Still to pay' : 'Total to pay'}</div><div class="bigamt">${money(T.due_cents)}</div>
       ${T.tip_cents ? `<div class="center muted">includes a tip of ${money(T.tip_cents)}</div>` : '<div class="center"><button class="linkbtn" id="pTip">Add a tip</button></div>'}
-      <div class="methods">${methods.map(x => `<button data-m="${x.code}" class="${x.code === st.method ? 'on' : ''}" ${x.needs_customer && !S.order.customer ? 'disabled title="Add the client first"' : ''}>${esc(x.label)}${x.code === 'loyalty' && S.order.customer ? `<div class="muted" style="font-weight:500">${S.order.customer.points} pts</div>` : ''}</button>`).join('')}</div>
+      <div class="card" style="padding:12px;margin:12px 0"><b>Receipt type</b><div class="row" style="margin-top:8px"><label><input type="radio" name="etims_mode" value="non_fiscal" ${st.etimsMode==='non_fiscal'?'checked':''}> Non-fiscal receipt (not sent to KRA)</label><label><input type="radio" name="etims_mode" value="fiscal" ${st.etimsMode==='fiscal'?'checked':''}> Fiscal invoice (send to KRA eTIMS)</label></div><small class="muted">Choose once for this bill. The choice is retained across split tenders.</small></div><div class="methods">${methods.map(x => `<button data-m="${x.code}" class="${x.code === st.method ? 'on' : ''}" ${x.needs_customer && !S.order.customer ? 'disabled title="Add the client first"' : ''}>${esc(x.label)}${x.code === 'loyalty' && S.order.customer ? `<div class="muted" style="font-weight:500">${S.order.customer.points} pts</div>` : ''}</button>`).join('')}</div>
       <div id="mForm">${meth ? methodForm(meth, T) : '<div class="muted center">Choose how the guest is paying.</div>'}</div>`);
     m.setFooter(meth ? `<button class="btn" id="pCancel">Close</button>${meth.code === 'gift_card' ? '<button class="btn green lg" id="pGo">Redeem entered code</button>' : `<button class="btn green lg" id="pGo">Take ${meth.code === 'loyalty' ? 'points' : 'payment'}</button>`}` : '<button class="btn" id="pCancel">Close</button>');
     if (meth && meth.code === 'gift_card') { const go = $('#pGo', m.el); if (go) go.style.display = 'none'; }
@@ -339,6 +339,7 @@ async function payModal(prevMsg) {
     [t, a, p].forEach(x => x && x.addEventListener('input', upd)); upd();
   };
   m.el.addEventListener('click', async e => {
+    const receiptChoice = e.target.closest('input[name="etims_mode"]'); if (receiptChoice) { st.etimsMode = receiptChoice.value; return; }
     const mb = e.target.closest('[data-m]'); if (mb) { st.method = mb.dataset.m; st.idem = uuid(); prevMsg = null; draw(); wire(); return; }
     const tq = e.target.closest('[data-t]'); if (tq) { $('#f_tendered', m.el).value = tq.dataset.t; $('#f_tendered', m.el).dispatchEvent(new Event('input')); return; }
     const giftMode = e.target.closest('[data-gift-mode]');
@@ -366,7 +367,7 @@ async function payModal(prevMsg) {
           const r = await api('POST', `/api/orders/${S.order.id}/gift-cards/redeem`, {code, amount, idempotency_key: st.idem});
           S.order = r.order; renderTicket(); m.close(); if (S.order.status === 'paid') return successView({provider:'gift_card',amount_cents:r.redeemed_cents,status:'succeeded'}); return payModal(`Gift card applied: ${money(r.redeemed_cents)}. Remaining due: ${money(S.order.totals.due_cents)}.`);
         }
-        const r = await api('POST', `/api/orders/${S.order.id}/payments`, {provider: x.code, amount, fields}, {idem: st.idem});
+        const r = await api('POST', `/api/orders/${S.order.id}/payments`, {provider: x.code, amount, fields, etims_mode: st.etimsMode}, {idem: st.idem});
         S.order = r.order; renderTicket(); await afterPayment(r.payment, m, methods, x);
       } catch (er) { $('#pGo', m.el) && ($('#pGo', m.el).disabled = false); }
     }

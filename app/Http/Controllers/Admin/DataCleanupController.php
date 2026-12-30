@@ -23,10 +23,10 @@ class DataCleanupController extends Controller
     public function index()
     {
         $this->requireOwner();
-        return view('admin.data-cleanup', [
-            'orders' => Order::with('cashier')->latest('id')->paginate(25, ['*'], 'orders_page'),
-            'shifts' => TillShift::with('staff')->latest('id')->paginate(25, ['*'], 'shifts_page'),
-        ]);
+        $from = request('date_from'); $to = request('date_to'); $shiftId = request('shift_id');
+        $ordersQuery = Order::with('cashier')->when($from, fn($q) => $q->whereDate('opened_at', '>=', $from))->when($to, fn($q) => $q->whereDate('opened_at', '<=', $to))->when($shiftId, fn($q) => $q->where('shift_id', $shiftId));
+        $shiftsQuery = TillShift::with('staff')->when($from, fn($q) => $q->whereDate('opened_at', '>=', $from))->when($to, fn($q) => $q->whereDate('opened_at', '<=', $to))->when($shiftId, fn($q) => $q->where('id', $shiftId));
+        return view('admin.data-cleanup', ['orders' => $ordersQuery->latest('id')->paginate(25, ['*'], 'orders_page')->withQueryString(), 'shifts' => $shiftsQuery->latest('id')->paginate(25, ['*'], 'shifts_page')->withQueryString(), 'allShifts' => TillShift::latest('id')->limit(300)->get()]);
     }
 
     public function deleteOrder(Request $request, Order $order)
