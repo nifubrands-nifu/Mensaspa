@@ -68,9 +68,21 @@ class CommsWebhookController extends Controller
         if (! $this->row('whatsapp', $token)) {
             return response('', 404);
         }
-        if ($r->query('hub_mode') === 'subscribe' && $wa->verifyToken() !== '' && hash_equals($wa->verifyToken(), (string) $r->query('hub_verify_token'))) {
-            return response((string) $r->query('hub_challenge'), 200)->header('Content-Type', 'text/plain');
+        // PHP/Symfony commonly normalize Meta's dotted query names to underscores.
+        // Read both spellings defensively in case the request reaches us through a proxy.
+        $mode = (string) ($r->query('hub_mode') ?? $r->query('hub.mode', ''));
+        $verifyToken = (string) ($r->query('hub_verify_token') ?? $r->query('hub.verify_token', ''));
+        $challenge = (string) ($r->query('hub_challenge') ?? $r->query('hub.challenge', ''));
+        $expectedToken = $wa->verifyToken();
+
+        if ($mode === 'subscribe' && $expectedToken !== '' && $verifyToken !== '' && $challenge !== '' && hash_equals($expectedToken, $verifyToken)) {
+            // Meta expects HTTP 200 and the raw challenge body, not JSON or HTML.
+            return response($challenge, 200)->header('Content-Type', 'text/plain; charset=UTF-8');
         }
+
+        // Never log the verify token or challenge. Keep a safe reason code for diagnostics.
+        $reason = $mode !== 'subscribe' ? 'mode_mismatch' : ($expectedToken === '' ? 'server_verify_token_missing' : ($verifyToken === '' ? 'request_verify_token_missing' : ($challenge === '' ? 'challenge_missing' : 'verify_token_mismatch')));
+        logger()->warning('WhatsApp webhook verification rejected', ['reason' => $reason]);
 
         return response('Forbidden', 403);
     }

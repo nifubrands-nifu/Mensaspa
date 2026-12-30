@@ -78,7 +78,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/api/staff/clock', [Portal\PortalController::class, 'clock']);
     Route::get('/me', [Pos\PosController::class, 'me'])->name('me');
     Route::get('/receipt/{order}', [Pos\PosController::class, 'receipt'])->name('receipt');
+Route::get('/receipt/{order}/whatsapp-pdf/{file}', [Pos\WhatsAppReceiptController::class, 'pdf'])->name('receipt.whatsapp.pdf')->middleware('signed');
     Route::post('/receipt/{order}/print', [Pos\PosController::class, 'printReceipt'])->name('receipt.print');
+    Route::post('/receipt/{order}/whatsapp', [Pos\WhatsAppReceiptController::class, 'send'])->name('receipt.whatsapp.send')->middleware('perm:pos.sell');
 
     // JSON used by the till screens (session + CSRF header)
     Route::prefix('api')->group(function () {

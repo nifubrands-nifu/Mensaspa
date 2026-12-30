@@ -61,6 +61,21 @@ class WhatsAppCloud
         return ['ok' => false, 'ref' => null, 'error' => mb_substr((string) ($r->json('error.error_data.details') ?: $r->json('error.message') ?: 'WhatsApp refused the message.'), 0, 240), 'code' => $r->json('error.code')];
     }
 
+    /** Send a PDF receipt as a WhatsApp document using a short-lived signed public URL. */
+    public function sendDocument(string $to, string $documentUrl, string $filename, string $caption): array
+    {
+        if (! $this->configured()) return ['ok' => false, 'ref' => null, 'error' => 'WhatsApp is not set up (Communications > Settings).', 'code' => null];
+        try {
+            $r = Http::withToken($this->c['access_token'])->acceptJson()->timeout(25)->post($this->base().'/'.$this->c['phone_number_id'].'/messages', [
+                'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to, 'type' => 'document',
+                'document' => ['link' => $documentUrl, 'filename' => $filename, 'caption' => mb_substr($caption, 0, 1024)],
+            ]);
+        } catch (\Throwable) { return ['ok' => false, 'ref' => null, 'error' => 'No answer from WhatsApp.', 'code' => null]; }
+        $id = $r->json('messages.0.id');
+        if ($r->successful() && $id) return ['ok' => true, 'ref' => $id, 'error' => null, 'code' => null];
+        return ['ok' => false, 'ref' => null, 'error' => mb_substr((string) ($r->json('error.error_data.details') ?: $r->json('error.message') ?: 'WhatsApp refused the document.'), 0, 240), 'code' => $r->json('error.code')];
+    }
+
     /** Approved templates, for the mapping screen. */
     public function templates(): array
     {

@@ -3,14 +3,20 @@
     "name": "mensaos/mensaspa",
     "type": "project",
     "description": "MensaSpa: a cloud spa ERP and POS built on the MensaOS look and feel.",
-    "keywords": ["laravel", "spa", "pos", "erp"],
+    "keywords": [
+        "laravel",
+        "spa",
+        "pos",
+        "erp"
+    ],
     "license": "proprietary",
     "require": {
         "php": "^8.2",
         "bacon/bacon-qr-code": "^3.0",
         "mike42/escpos-php": "^4.0",
         "laravel/framework": "^12.0",
-        "laravel/tinker": "^2.10.1"
+        "laravel/tinker": "^2.10.1",
+        "dompdf/dompdf": "^3.1"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
@@ -24,7 +30,9 @@
             "App\\": "app/",
             "Database\\Seeders\\": "database/seeders/"
         },
-        "files": ["app/helpers.php"]
+        "files": [
+            "app/helpers.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
