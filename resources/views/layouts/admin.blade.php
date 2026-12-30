@@ -14,6 +14,7 @@
     'Tools' => [['admin.settings','Portal branding','settings.manage'],['admin.settings','Receipt Template Editor','settings.manage'],['admin.devices.printers','Printer Setup','settings.manage'],['admin.devices.attendance','Time attendance devices','attendance.manage']],
     'System' => [['admin.settings','Settings','settings.manage'],['admin.payments','Payments','payments.configure'],['admin.etims','KRA eTIMS','etims.view'],['admin.payment-log','Payment log','payments.configure'],['admin.mpesa','M-Pesa paybill payments','mpesa.reconcile'],['admin.access','Access and roles','roles.manage'],['admin.devices','Paired devices','devices.manage'],['admin.audit','Audit trail','audit.view'],['admin.help','Help',null]],
   ];
+  if (auth()->user()?->role === 'owner') { $nav['System'][] = ['admin.data-cleanup','Owner data cleanup',null]; }
 @endphp
 <div class="shell">
   <aside class="side" id="side">

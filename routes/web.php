@@ -76,9 +76,6 @@ Route::middleware('auth')->group(function () {
         Route::get('more', [Portal\PortalController::class, 'more'])->name('more');
     });
     Route::post('/api/staff/clock', [Portal\PortalController::class, 'clock']);
-    // Printer workstation agents authenticate with the printer-specific bearer token.
-    Route::get('/api/printer-bridge/jobs/next', [\App\Http\Controllers\Api\PrinterBridgeController::class, 'next']);
-    Route::post('/api/printer-bridge/jobs/{jobId}/ack', [\App\Http\Controllers\Api\PrinterBridgeController::class, 'acknowledge']);
     Route::get('/me', [Pos\PosController::class, 'me'])->name('me');
     Route::get('/receipt/{order}', [Pos\PosController::class, 'receipt'])->name('receipt');
     Route::post('/receipt/{order}/print', [Pos\PosController::class, 'printReceipt'])->name('receipt.print');
@@ -369,6 +366,10 @@ Route::middleware('auth')->group(function () {
         Route::get('shifts', [Admin\SalesController::class, 'shifts'])->name('shifts')->middleware('perm:shifts.view_all');
         Route::get('shifts/{shift}', [Admin\SalesController::class, 'shift'])->name('shifts.show')->middleware('perm:shifts.view_all');
         Route::get('audit', [Admin\SalesController::class, 'audit'])->name('audit')->middleware('perm:audit.view');
+        // Owner-only destructive cleanup of test/demo transactional records.
+        Route::get('data-cleanup', [Admin\DataCleanupController::class, 'index'])->name('data-cleanup');
+        Route::post('data-cleanup/orders/{order}', [Admin\DataCleanupController::class, 'deleteOrder'])->name('data-cleanup.order');
+        Route::post('data-cleanup/shifts/{shift}', [Admin\DataCleanupController::class, 'deleteShift'])->name('data-cleanup.shift');
         Route::get('help', fn () => view('admin.help'))->name('help');
 
         // everything else is a plain list + form

@@ -13,7 +13,6 @@ async function boot() {
   const [c, st] = await Promise.all([api('GET', '/api/catalog'), api('GET', '/api/staff-list')]);
   S.catalog = c; S.staff = st.staff; SPA.sym = c.settings.currency_symbol;
   if (window.ORDER_ID) { try { S.order = (await api('GET', '/api/orders/' + window.ORDER_ID)).order; } catch (e) { S.order = null; } }
-  S.showingPaidDialog = false;
   if (S.order && !['open', 'held'].includes(S.order.status)) { if (S.order.status === 'paid') toast('That sale is already paid.'); S.order = null; }
   if (S.order && S.order.status === 'held') { S.order = (await api('POST', `/api/orders/${S.order.id}/resume`)).order; }
   render();
@@ -307,7 +306,7 @@ $('#aCharge').onclick = async () => {
 async function payModal(prevMsg) {
   const methods = (await api('GET', '/api/payment-methods')).methods; methods.push({code:'gift_card',label:'Gift Card / Scan',fields:[]}); const o = S.order; const T = o.totals;
   const st = {method: null, idem: null};
-  const m = modal({title: 'Payment', size: 'wide', body: '', onClose: () => { if (S.order && S.order.status === 'paid' && !S.showingPaidDialog) location.href = '/pos/sale'; }});
+  const m = modal({title: 'Payment', size: 'wide', body: '', onClose: () => { if (S.order && S.order.status === 'paid') location.href = '/pos/sale'; }});
   const draw = () => {
     const T = S.order.totals; const meth = methods.find(x => x.code === st.method);
     m.setBody(`${prevMsg ? `<div class="flash ok">${esc(prevMsg)}</div>` : ''}<div class="center muted">${T.paid_cents ? 'Still to pay' : 'Total to pay'}</div><div class="bigamt">${money(T.due_cents)}</div>
@@ -336,19 +335,7 @@ async function payModal(prevMsg) {
   const wire = () => {
     const t = $('#f_tendered', m.el), a = $('#f_amount', m.el), p = $('#f_points', m.el), gc = $('#f_gift_code', m.el);
     if (gc) { gc.addEventListener('change', async () => { try { const r = await api('POST', '/api/gift-cards/lookup', {code: gc.value.trim()}); if (a) a.value = Math.min(S.order.totals.due_cents, r.gift_card.balance_cents) / 100; toast(`Gift card balance ${money(r.gift_card.balance_cents)} · redeem amount updated`, 'ok'); } catch (e) {} }); gc.focus(); }
-    const upd = () => {
-      if (t && a) {
-        // Cash tender can be less than the bill. Apply only the cash received, then
-        // let the cashier take the remaining balance with another tender type.
-        const tendered = Math.max(0, Math.round(Number(t.value || 0) * 100));
-        const applied = Math.min(S.order.totals.due_cents, tendered);
-        if (tendered < S.order.totals.due_cents && Math.round(Number(a.value || 0) * 100) > tendered) a.value = (applied / 100).toFixed(2);
-        const amount = Math.min(S.order.totals.due_cents, Math.max(0, Math.round(Number(a.value || 0) * 100)));
-        const ch = tendered - amount;
-        $('#chg', m.el).innerHTML = amount > 0 && tendered >= amount ? `Cash applied: <b>${money(amount)}</b> · Change: <b>${money(ch)}</b><br><span class="muted">Remaining after this tender: ${money(S.order.totals.due_cents - amount)}</span>` : '<span style="color:var(--bad)">Enter cash received and amount to apply.</span>';
-      }
-      if (p) $('#ptv', m.el).textContent = '= ' + money(p.value * S.catalog.settings.point_value_cents);
-    };
+    const upd = () => { if (t && a) { const ch = Math.round(t.value * 100) - Math.min(Math.round(a.value * 100), S.order.totals.due_cents); $('#chg', m.el).innerHTML = ch >= 0 ? `Change to give: <b>${money(ch)}</b>` : '<span style="color:var(--bad)">Not enough cash.</span>'; } if (p) $('#ptv', m.el).textContent = '= ' + money(p.value * S.catalog.settings.point_value_cents); };
     [t, a, p].forEach(x => x && x.addEventListener('input', upd)); upd();
   };
   m.el.addEventListener('click', async e => {
@@ -361,7 +348,7 @@ async function payModal(prevMsg) {
       try {
         const session = await api('POST', `/api/orders/${S.order.id}/gift-card-checkouts`, {});
         $('#giftQrResult', m.el).innerHTML = `<img alt="Customer gift-card checkout QR" style="width:260px;max-width:100%;background:white;padding:12px;border-radius:12px" src="${session.qr_data_uri}"><p><b>Customer: scan with your phone</b></p><p class="muted">Secure session · expires in 5 minutes</p><p><a href="${esc(session.checkout_url)}" target="_blank" rel="noopener">Open checkout link</a></p><div class="flash" id="giftQrStatus">Waiting for customer authorization…</div>`;
-        let finished = false; const poll = async () => { if (finished || !m.el.isConnected) return; try { const st = await api('GET', `/api/orders/${S.order.id}/gift-card-checkouts/${session.session_id}`, undefined, {quiet:true}); if (st.status === 'authorized') { finished = true; $('#giftQrStatus', m.el).textContent = 'Customer confirmed. Applying gift card…'; try { const r = await api('POST', `/api/orders/${S.order.id}/gift-card-checkouts/${session.session_id}/consume`, {}); S.order = r.order; renderTicket(); if (S.order.status === 'paid') S.showingPaidDialog = true; m.close(); if (S.order.status === 'paid') return successView({provider:'gift_card',amount_cents:r.redeemed_cents,status:'succeeded'}); return payModal(`Customer gift-card payment applied: ${money(r.redeemed_cents)}. Remaining due: ${money(S.order.totals.due_cents)}.`); } catch (err) { $('#giftQrStatus', m.el).textContent = 'Redemption was rejected. Review the message and start a new QR checkout.'; return; } } if (st.status === 'expired' || st.status === 'completed') { finished = true; $('#giftQrStatus', m.el).textContent = 'Checkout session closed. Generate a new QR if needed.'; return; } } catch (err) {} setTimeout(poll, 2200); }; poll();
+        let finished = false; const poll = async () => { if (finished || !m.el.isConnected) return; try { const st = await api('GET', `/api/orders/${S.order.id}/gift-card-checkouts/${session.session_id}`, undefined, {quiet:true}); if (st.status === 'authorized') { finished = true; $('#giftQrStatus', m.el).textContent = 'Customer confirmed. Applying gift card…'; try { const r = await api('POST', `/api/orders/${S.order.id}/gift-card-checkouts/${session.session_id}/consume`, {}); S.order = r.order; renderTicket(); m.close(); if (S.order.status === 'paid') return successView({provider:'gift_card',amount_cents:r.redeemed_cents,status:'succeeded'}); return payModal(`Customer gift-card payment applied: ${money(r.redeemed_cents)}. Remaining due: ${money(S.order.totals.due_cents)}.`); } catch (err) { $('#giftQrStatus', m.el).textContent = 'Redemption was rejected. Review the message and start a new QR checkout.'; return; } } if (st.status === 'expired' || st.status === 'completed') { finished = true; $('#giftQrStatus', m.el).textContent = 'Checkout session closed. Generate a new QR if needed.'; return; } } catch (err) {} setTimeout(poll, 2200); }; poll();
       } catch (err) { start.disabled = false; start.textContent = 'Generate customer QR'; }
       return;
     }
@@ -377,7 +364,7 @@ async function payModal(prevMsg) {
         if (x.code === 'gift_card') {
           const code = $('#f_gift_code', m.el)?.value?.trim(); if (!code) { $('#pGo', m.el).disabled = false; return toast('Scan or enter a gift card code.', 'bad'); }
           const r = await api('POST', `/api/orders/${S.order.id}/gift-cards/redeem`, {code, amount, idempotency_key: st.idem});
-          S.order = r.order; renderTicket(); if (S.order.status === 'paid') S.showingPaidDialog = true; m.close(); if (S.order.status === 'paid') return successView({provider:'gift_card',amount_cents:r.redeemed_cents,status:'succeeded'}); return payModal(`Gift card applied: ${money(r.redeemed_cents)}. Remaining due: ${money(S.order.totals.due_cents)}.`);
+          S.order = r.order; renderTicket(); m.close(); if (S.order.status === 'paid') return successView({provider:'gift_card',amount_cents:r.redeemed_cents,status:'succeeded'}); return payModal(`Gift card applied: ${money(r.redeemed_cents)}. Remaining due: ${money(S.order.totals.due_cents)}.`);
         }
         const r = await api('POST', `/api/orders/${S.order.id}/payments`, {provider: x.code, amount, fields}, {idem: st.idem});
         S.order = r.order; renderTicket(); await afterPayment(r.payment, m, methods, x);
@@ -388,7 +375,7 @@ async function payModal(prevMsg) {
 }
 async function afterPayment(p, m, methods, x) {
   if (p.status === 'succeeded') {
-    if (S.order.status === 'paid') { S.showingPaidDialog = true; m.close(); return successView(p); }
+    if (S.order.status === 'paid') { m.close(); return successView(p); }
     m.close(); return payModal('Payment taken. ' + money(S.order.totals.due_cents) + ' is still to pay.');
   }
   if (p.status === 'failed') { m.close(); return payModal(p.message || 'The payment did not go through.'); }
@@ -402,7 +389,7 @@ async function afterPayment(p, m, methods, x) {
       await new Promise(r => setTimeout(r, 3000)); if (stop || !document.body.contains(m.el)) return;
       try {
         const r = await api('GET', '/api/payments/' + p.id, undefined, {quiet: true}); if (r.order) { S.order = r.order; renderTicket(); }
-        if (r.payment.status === 'succeeded') { if (S.order.status === 'paid') S.showingPaidDialog = true; m.close(); return S.order.status === 'paid' ? successView(r.payment) : payModal('Payment taken.'); }
+        if (r.payment.status === 'succeeded') { m.close(); return S.order.status === 'paid' ? successView(r.payment) : payModal('Payment taken.'); }
         if (r.payment.status === 'failed' || r.payment.status === 'cancelled') { m.close(); return payModal(r.payment.message || 'The payment did not go through.'); }
         const w = $('#wMsg', m.el); w && (w.textContent = r.payment.message || 'Waiting for the guest...');
       } catch (e) { /* keep polling */ }
@@ -411,7 +398,6 @@ async function afterPayment(p, m, methods, x) {
   poll();
 }
 function successView(p) {
-  S.showingPaidDialog = true;
   const o = S.order; const change = p && p.change_cents ? p.change_cents : 0;
   // Payment has completed: dispatch the receipt directly to the configured default printer.
   // This is intentionally fire-and-report so a printer outage never reverses a successful payment.
@@ -419,7 +405,7 @@ function successView(p) {
     S.receiptDispatchingFor = S.receiptDispatchingFor || {}; S.receiptDispatchingFor[o.id] = true;
     api('POST', `/receipt/${o.id}/print`, {}).then(() => toast('Receipt sent to the default printer.', 'ok')).catch(err => toast((err && err.message) || 'Payment saved, but receipt printing failed. Use Print receipt to retry.', 'bad'));
   }
-  const m = modal({title: 'Paid', body: `<div class="success"><div class="tick">✓</div><div class="bigamt">${money(o.totals.payable_cents)}</div>${change ? `<h3>Change: ${money(change)}</h3>` : ''}${o.points_earned ? `<p><b>${o.points_earned}</b> loyalty points earned.</p>` : ''}<p class="muted">${esc(o.number)}</p></div>`, footer: `<a class="btn" href="/pos">Menu</a><a class="btn" href="/receipt/${o.id}" target="_blank" rel="noopener">View / Print receipt</a><button class="btn" id="sPrint">Send to printer</button><a class="btn primary lg" href="/pos/sale">New sale</a>`, onClose: () => { S.showingPaidDialog = false; location.href = '/pos/sale'; }});
+  const m = modal({title: 'Paid', body: `<div class="success"><div class="tick">✓</div><div class="bigamt">${money(o.totals.payable_cents)}</div>${change ? `<h3>Change: ${money(change)}</h3>` : ''}${o.points_earned ? `<p><b>${o.points_earned}</b> loyalty points earned.</p>` : ''}<p class="muted">${esc(o.number)}</p></div>`, footer: `<a class="btn" href="/pos">Menu</a><button class="btn" id="sPrint">Print receipt</button><a class="btn primary lg" href="/pos/sale">New sale</a>`, onClose: () => location.href = '/pos/sale'});
   m.sticky(); $('#sPrint', m.el).onclick = async () => { const b = $('#sPrint', m.el); b.disabled = true; try { await api('POST', `/receipt/${o.id}/print`, {}); toast('Receipt sent to the default printer.', 'ok'); } catch (e) { toast((e && e.message) || 'Could not print receipt. Check Printer Setup.', 'bad'); } finally { if (b) b.disabled = false; } };
 }
 boot().catch(() => {});

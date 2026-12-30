@@ -155,14 +155,6 @@ class PosController extends Controller
             $payload .= "\n\x1Ba\x01".(string) setting('receipt_footer', 'Thank you. See you soon.')."\n\n\n\x1Ba\x00";
             if (! empty($printer->configuration['cut'])) $payload .= "\x1DVA0";
 
-            if (in_array($printer->driver, ['windows_spooler','usb','serial'], true)) {
-                if (empty($printer->configuration['bridge_token'])) throw new \RuntimeException('This local printer has no cloud bridge token. Edit it under Tools → Printer Setup and configure the workstation agent.');
-                $jobUid = (string) \Illuminate\Support\Str::uuid();
-                \Illuminate\Support\Facades\DB::table('printer_bridge_jobs')->insert(['printer_device_id'=>$printer->id,'job_uid'=>$jobUid,'payload_base64'=>base64_encode($payload),'status'=>'queued','created_at'=>now(),'updated_at'=>now()]);
-                $printer->update(['status'=>'queued','last_test_result'=>'queued','last_test_message'=>'Receipt '.$order->number.' queued for the workstation bridge (job '.$jobUid.').']);
-                $message = 'Receipt '.$order->number.' queued for '.$printer->name.'. The workstation bridge must be online to print it.';
-                return request()->expectsJson() ? response()->json(['ok'=>true,'queued'=>true,'job_uid'=>$jobUid,'message'=>$message,'printer'=>$printer->name],202) : back()->with('status',$message);
-            }
             $result = $registry->resolve($printer)->print($printer, $payload);
             $printer->update(['status' => $result['status'], 'last_test_result' => 'dispatched', 'last_test_message' => 'Complete receipt '.$order->number.' dispatched with supported QR codes.']);
             return request()->expectsJson() ? response()->json(['ok' => true, 'message' => 'Receipt dispatched to '.$printer->name.'.', 'printer' => $printer->name]) : back()->with('status', 'Receipt dispatched to '.$printer->name.'.');
@@ -193,7 +185,7 @@ class PosController extends Controller
     /** Convert uploaded PNG/JPEG/WEBP logo into ESC/POS monochrome raster data when GD is available. */
     private function receiptLogoRaster(): string
     {
-        $path = (string) (setting('receipt_brand_logo') ?: setting('spa_logo') ?: setting('booking_brand_logo') ?: setting('feedback_brand_logo'));
+        $path = (string) (setting('receipt_brand_logo') ?: setting('spa_logo') ?: setting('booking_brand_logo'));
         if ($path === '') return ''; // No configured logo is a valid text-only receipt; report missing configured assets below.
         if ($path === '') return '';
         if (preg_match('~^https?://~i', $path)) throw new \RuntimeException('Receipt logo must be uploaded to Back Office storage, not configured as an external URL. Upload it under Settings → Portal branding.');

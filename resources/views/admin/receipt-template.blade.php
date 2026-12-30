@@ -16,7 +16,7 @@
 </form></div>
 <div class="pcard" style="max-width:1000px"><header><h3>Receipt preview</h3><p class="muted">Preview of the configured header and custom text. Actual item lines and totals are populated from each sale.</p></header>
 <div id="receiptPreview" style="margin:auto;padding:18px;background:#fff;color:#111;border:1px dashed #888;font:12px/1.5 monospace;max-width:340px;text-align:{{ setting('receipt_header_alignment','center') }}">
-@if(setting('receipt_show_logo',true) && (setting('receipt_brand_logo') || setting('spa_logo') || setting('booking_brand_logo')))<img src="{{ brand_image_url(setting('receipt_brand_logo') ?: setting('spa_logo') ?: setting('booking_brand_logo') ?: setting('feedback_brand_logo')) }}" alt="MensaSpa logo" style="display:block;max-width:120px;max-height:70px;object-fit:contain;margin:0 auto 8px">@endif
+@if(setting('receipt_show_logo',true) && setting('spa_logo'))<img src="{{ branding_asset_url(setting('spa_logo')) }}" alt="MensaSpa logo" style="display:block;max-width:120px;max-height:70px;object-fit:contain;margin:0 auto 8px">@endif
 <strong>{{ setting('business_name','MensaSpa') }}</strong><br>{{ setting('business_address') }}<br>{{ setting('business_phone') }}<hr>
 <pre id="receiptPreviewText" style="white-space:pre-wrap;font:inherit;margin:0">{{ setting('receipt_template') ?: "Receipt: {order}\nDate: {date}\nTotal: {total}\n{footer}" }}</pre>
 </div></div>

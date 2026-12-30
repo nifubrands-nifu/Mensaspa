@@ -115,10 +115,8 @@ class SettingsController extends Controller
         $data = $request->validate([
             'receipt_paper_width' => 'required|in:58,80',
             'receipt_footer' => 'nullable|string|max:500',
-            'receipt_logo_image_mode' => 'nullable|in:raster,legacy',
+            'receipt_logo_image_mode' => 'required|in:raster,legacy',
         ]);
-        // Older editor clients may omit this field; preserve the current setting/default instead of rejecting the save.
-        $data['receipt_logo_image_mode'] = $data['receipt_logo_image_mode'] ?? setting('receipt_logo_image_mode', 'raster');
         $data['receipt_show_logo'] = $request->boolean('receipt_show_logo');
         $data['receipt_show_etims_qr'] = $request->boolean('receipt_show_etims_qr');
         $data['receipt_show_feedback_qr'] = $request->boolean('receipt_show_feedback_qr');
