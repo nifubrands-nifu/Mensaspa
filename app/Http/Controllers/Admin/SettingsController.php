@@ -115,6 +115,7 @@ class SettingsController extends Controller
         $data = $request->validate([
             'receipt_paper_width' => 'required|in:58,80',
             'receipt_footer' => 'nullable|string|max:500',
+            'receipt_logo_image_mode' => 'required|in:raster,legacy',
         ]);
         $data['receipt_show_logo'] = $request->boolean('receipt_show_logo');
         $data['receipt_show_etims_qr'] = $request->boolean('receipt_show_etims_qr');

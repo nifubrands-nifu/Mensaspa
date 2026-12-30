@@ -186,6 +186,7 @@ class PosController extends Controller
     private function receiptLogoRaster(): string
     {
         $path = (string) (setting('receipt_brand_logo') ?: setting('spa_logo') ?: setting('booking_brand_logo'));
+        if ($path === '') return ''; // No configured logo is a valid text-only receipt; report missing configured assets below.
         if ($path === '') return '';
         if (preg_match('~^https?://~i', $path)) throw new \RuntimeException('Receipt logo must be uploaded to Back Office storage, not configured as an external URL. Upload it under Settings → Portal branding.');
         if (! function_exists('imagecreatefromstring')) throw new \RuntimeException('PNG/JPG/WebP receipt logo printing requires the PHP GD extension. Enable GD on the Laravel server and retry.');
@@ -197,7 +198,10 @@ class PosController extends Controller
         if (! $src) throw new \RuntimeException('The uploaded receipt logo could not be decoded. Re-upload a PNG, JPG or WebP image.');
         $sw = imagesx($src); $sh = imagesy($src);
         if ($sw < 1 || $sh < 1) { imagedestroy($src); return ''; }
-        $scale = min(1, 360 / $sw, 130 / $sh);
+        $paper = (int) setting('receipt_paper_width', 80);
+        // Thermal printheads are commonly 384 dots (58mm) or 576 dots (80mm).
+        $maxDots = $paper === 58 ? 360 : 560;
+        $scale = min(1, $maxDots / $sw, 160 / $sh);
         $w = max(1, (int) floor($sw * $scale)); $h = max(1, (int) floor($sh * $scale));
         $img = imagecreatetruecolor($w, $h); $white = imagecolorallocate($img, 255, 255, 255); imagefill($img, 0, 0, $white);
         // Flatten transparent PNG/WebP pixels onto white before thresholding; otherwise
@@ -209,6 +213,21 @@ class PosController extends Controller
             $byte = 0;
             for ($bit = 0; $bit < 8; $bit++) { $x = $bx * 8 + $bit; if ($x < $w) { $rgb = imagecolorat($img, $x, $y); $r = ($rgb >> 16) & 255; $g = ($rgb >> 8) & 255; $b = $rgb & 255; if (($r * 0.299 + $g * 0.587 + $b * 0.114) < 190) $byte |= (1 << (7 - $bit)); } }
             $bits .= chr($byte);
+        }
+        
+        $mode = (string) setting('receipt_logo_image_mode', 'raster');
+        if ($mode === 'legacy') {
+            // ESC * 33-dot double-density column bit image; broad compatibility with older ESC/POS firmware.
+            $legacy = '';
+            for ($top = 0; $top < $h; $top += 24) {
+                $rows = min(24, $h - $top);
+                $legacy .= "\x1B*\x21".chr($w & 255).chr(($w >> 8) & 255);
+                for ($x = 0; $x < $w; $x++) for ($band = 0; $band < 3; $band++) {
+                    $byte = 0; for ($bit = 0; $bit < 8; $bit++) { $y = $top + $band * 8 + $bit; if ($y < $h) { $rgb = imagecolorat($img, $x, $y); $r = ($rgb >> 16) & 255; $g = ($rgb >> 8) & 255; $b = $rgb & 255; if (($r * .299 + $g * .587 + $b * .114) < 190) $byte |= (1 << (7 - $bit)); } } $legacy .= chr($byte);
+                }
+                $legacy .= "\n";
+            }
+            imagedestroy($img); return "\x1Ba\x01".$legacy."\x1Ba\x00";
         }
         imagedestroy($img);
         return "\x1Ba\x01\x1D\x76\x30\x00".chr($bytesPerRow & 255).chr(($bytesPerRow >> 8) & 255).chr($h & 255).chr(($h >> 8) & 255).$bits."\n\x1Ba\x00";

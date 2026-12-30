@@ -50,6 +50,17 @@ try {
                 Send-Json $response 200 @{ ok = $true; printers = $printers }
                 continue
             }
+            if ($request.HttpMethod -eq 'POST' -and $request.Url.AbsolutePath -eq '/serial-test') {
+                $reader = [System.IO.StreamReader]::new($request.InputStream, $request.ContentEncoding)
+                $payload = ($reader.ReadToEnd() | ConvertFrom-Json); $reader.Close()
+                $portName = [string]$payload.serial_port; $baud = [int]($payload.baud_rate -as [int]); if ($baud -le 0) { $baud = 9600 }
+                if ($portName -notmatch '^COM[0-9]+$') { throw 'Serial port must be a Windows COM port such as COM3.' }
+                $serial = [System.IO.Ports.SerialPort]::new($portName, $baud, [System.IO.Ports.Parity]::None, 8, [System.IO.Ports.StopBits]::One)
+                try { $serial.Open(); $serial.Write([byte[]](0x1B,0x40)); $serial.WriteLine('MensaSpa serial printer test'); $serial.WriteLine((Get-Date -Format 'yyyy-MM-dd HH:mm:ss')); $serial.WriteLine('COM port write completed'); $serial.Write([byte[]](0x0A,0x0A)); $serial.Close() }
+                finally { if ($serial.IsOpen) { $serial.Close() }; $serial.Dispose() }
+                Send-Json $response 200 @{ ok = $true; serial_port = $portName; status = 'dispatched'; message = 'ESC/POS test bytes written to serial port. Physical output is not confirmed.' }
+                continue
+            }
             if ($request.HttpMethod -eq 'POST' -and $request.Url.AbsolutePath -eq '/test') {
                 $reader = [System.IO.StreamReader]::new($request.InputStream, $request.ContentEncoding)
                 $body = $reader.ReadToEnd(); $reader.Close()
