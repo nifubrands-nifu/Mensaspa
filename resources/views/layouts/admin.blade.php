@@ -22,19 +22,30 @@
     <nav>
       <a href="/pos">◀ Back to the till</a>
       @foreach($nav as $group => $items)
-        @php $vis = collect($items)->filter(fn($i)=>!$i[2] || auth()->user()->hasPerm($i[2])); @endphp
+        @php
+          $vis = collect($items)->filter(fn($i)=>!$i[2] || auth()->user()->hasPerm($i[2]));
+          $groupActive = false;
+          foreach ($vis as [$checkRoute,$checkLabel,$checkPerm]) {
+            [$checkName,$checkArg] = array_pad(explode(':',$checkRoute,2),2,null);
+            if (($checkArg && request()->is('admin/'.$checkArg.'*')) || (!$checkArg && $checkName !== 'admin' && (request()->routeIs($checkName) || request()->routeIs($checkName.'.*'))) || ($checkName === 'admin' && request()->routeIs('admin.home'))) { $groupActive = true; break; }
+          }
+        @endphp
         @if($vis->isNotEmpty())
-          <h4>{{ $group }}</h4>
-          @foreach($vis as [$route,$label,$perm])
-            @php
-              [$rn,$arg] = array_pad(explode(':',$route,2),2,null);
-              $url = $arg ? route($rn,$arg) : route($rn === 'admin' ? 'admin.home' : $rn);
-              if ($label === 'Portal branding') { $url .= '#portal-branding'; }
-              if ($label === 'Receipt Template Editor') { $url .= '#receipt-template-editor'; }
-              $on = request()->url() === $url || ($arg && request()->is('admin/'.$arg.'*')) || (!$arg && $rn !== 'admin' && (request()->routeIs($rn) || request()->routeIs($rn.'.*')));
-            @endphp
-            <a href="{{ $url }}" class="{{ $on ? 'on' : '' }}">{{ $label }}</a>
-          @endforeach
+          <details class="side-group" {{ $groupActive ? 'open' : '' }}>
+            <summary>{{ $group }}<span class="side-chevron" aria-hidden="true">⌄</span></summary>
+            <div class="side-group__items">
+              @foreach($vis as [$route,$label,$perm])
+                @php
+                  [$rn,$arg] = array_pad(explode(':',$route,2),2,null);
+                  $url = $arg ? route($rn,$arg) : route($rn === 'admin' ? 'admin.home' : $rn);
+                  if ($label === 'Portal branding') { $url .= '#portal-branding'; }
+                  if ($label === 'Receipt Template Editor') { $url .= '#receipt-template-editor'; }
+                  $on = request()->url() === $url || ($arg && request()->is('admin/'.$arg.'*')) || (!$arg && $rn !== 'admin' && (request()->routeIs($rn) || request()->routeIs($rn.'.*')));
+                @endphp
+                <a href="{{ $url }}" class="{{ $on ? 'on' : '' }}">{{ $label }}</a>
+              @endforeach
+            </div>
+          </details>
         @endif
       @endforeach
     </nav>
