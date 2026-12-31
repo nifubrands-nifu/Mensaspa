@@ -9,7 +9,9 @@
     @php
       $name = $f['name']; $col = $f['column'] ?? $name; $type = $f['type'];
       $val = old($name);
-      if ($type === 'multi_relation' && $val === null) { $val = $m ? $m->services()->pluck('id')->all() : []; }
+      if ($type === 'multi_relation' && $val === null) {
+    $val = $m ? $m->services()->pluck('services.id')->all() : [];
+      }
       if ($val === null) {
         if ($m && empty($f['virtual'])) { $val = $m->{$col}; if ($type === 'money') $val = $val === null ? '' : number_format($val / 100, 2, '.', ''); }
         elseif ($m && !empty($f['virtual']) && $type === 'checkbox') { $val = $m->{$col} ?? false; }
