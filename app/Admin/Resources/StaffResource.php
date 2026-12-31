@@ -11,6 +11,7 @@ use App\Models\LoyaltyTier;
 use App\Models\Product;
 use App\Models\ServiceCategory;
 use App\Models\Staff;
+use App\Models\Service;
 use App\Models\Supplier;
 use App\Services\InventoryService;
 use App\Services\LoyaltyService;
@@ -60,6 +61,7 @@ class StaffResource extends Resource
             ['name' => 'password', 'label' => $m ? 'New password (leave empty to keep)' : 'Password (back office)', 'type' => 'password', 'virtual' => true, 'rules' => 'nullable|string|min:8|max:100', 'autocomplete' => 'new-password'],
             ['name' => 'is_therapist', 'label' => 'Appears in the appointment book and can be booked', 'type' => 'checkbox', 'default' => true],
             ['name' => 'bookable_online', 'label' => 'Clients can choose them when booking online', 'type' => 'checkbox', 'default' => true],
+            ['name' => 'service_ids', 'label' => 'Services they offer', 'type' => 'multi_relation', 'model' => Service::class, 'help' => 'Select every service this therapist is qualified to perform. These assignments are used for online booking, scheduling and POS.'],
             ['name' => 'color', 'label' => 'Colour in the appointment book', 'type' => 'color', 'default' => '#00B8D9', 'palette' => config('spa.tile_palette'), 'rules' => 'required|string|max:9'],
             ['name' => 'pay_type', 'label' => 'Pay type', 'type' => 'select', 'options' => ['commission' => 'Commission only', 'salary' => 'Salary only', 'salary_commission' => 'Salary plus commission', 'hourly' => 'Hourly wage'], 'default' => 'commission', 'rules' => 'required|in:commission,salary,salary_commission,hourly'],
             ['name' => 'base_salary', 'label' => 'Monthly salary', 'type' => 'money', 'column' => 'base_salary_cents', 'rules' => 'nullable|numeric|min:0'],
@@ -101,6 +103,15 @@ class StaffResource extends Resource
         unset($data['pin']);
 
         return $data;
+    }
+
+    public function saved(Model $m, array $data, bool $created): void
+    {
+        if (array_key_exists('service_ids', $data)) {
+            $ids = collect($data['service_ids'] ?? [])->map(fn ($id) => (int) $id)->unique()->values();
+            $valid = Service::whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $m->services()->sync($valid);
+        }
     }
 
     public function canDelete(Model $m): ?string

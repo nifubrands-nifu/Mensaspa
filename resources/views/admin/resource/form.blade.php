@@ -9,6 +9,7 @@
     @php
       $name = $f['name']; $col = $f['column'] ?? $name; $type = $f['type'];
       $val = old($name);
+      if ($type === 'multi_relation' && $val === null) { $val = $m ? $m->services()->pluck('id')->all() : []; }
       if ($val === null) {
         if ($m && empty($f['virtual'])) { $val = $m->{$col}; if ($type === 'money') $val = $val === null ? '' : number_format($val / 100, 2, '.', ''); }
         elseif ($m && !empty($f['virtual']) && $type === 'checkbox') { $val = $m->{$col} ?? false; }
@@ -23,7 +24,11 @@
       <label class="f"><span>{{ $f['label'] }}</span>
       @if($type === 'textarea')<textarea name="{{ $name }}">{{ $val }}</textarea>
       @elseif($type === 'select')<select name="{{ $name }}">@foreach($f['options'] as $k => $lab)<option value="{{ $k }}" {{ (string)$val === (string)$k ? 'selected' : '' }}>{{ $lab }}</option>@endforeach</select>
-      @elseif($type === 'relation')
+      @elseif($type === 'multi_relation')
+        @php $opts = ($f['model'])::query()->orderBy('name')->get(); $selected = collect($val)->map(fn($x)=>(string)$x)->all(); @endphp
+        <select name="{{ $name }}[]" multiple size="7" style="min-height:150px">@foreach($opts as $o)<option value="{{ $o->id }}" {{ in_array((string)$o->id, $selected, true) ? 'selected' : '' }}>{{ $o->name }}</option>@endforeach</select>
+        <div class="help">Use Ctrl (Windows) or Command (Mac) to select multiple services.</div>
+    @elseif($type === 'relation')
         @php $opts = ($f['model'])::query(); foreach (($f['where'] ?? []) as $wk => $wv) $opts->where($wk, $wv); $opts = $opts->orderBy('name')->get(); @endphp
         <select name="{{ $name }}">@if(!empty($f['nullable']))<option value="">None</option>@endif @foreach($opts as $o)<option value="{{ $o->id }}" {{ (string)$val === (string)$o->id ? 'selected' : '' }}>{{ $o->name }}</option>@endforeach</select>
       @elseif($type === 'money')<input type="number" step="0.01" min="0" name="{{ $name }}" value="{{ $val }}" inputmode="decimal">

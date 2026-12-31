@@ -94,6 +94,9 @@ class ResourceController extends Controller
                         $data[$col] = Money::toCents($request->input($name));
                     }
                     break;
+                case 'multi_relation':
+                    $data[$name] = array_values(array_unique(array_map('intval', $request->input($name, []))));
+                    break;
                 case 'file':
                     if ($request->hasFile($name)) {
                         $data[$col] = $request->file($name)->store('uploads', 'public');
