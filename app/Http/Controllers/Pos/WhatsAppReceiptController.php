@@ -35,10 +35,8 @@ class WhatsAppReceiptController extends Controller
         file_put_contents($file, $pdf->output());
         // Signed, temporary public URL lets Meta fetch the document without a staff session.
         $url = URL::temporarySignedRoute('receipt.whatsapp.pdf', now()->addDays(7), ['order'=>$order->id,'file'=>basename($file)]);
-        $caption = 'MensaSpa receipt '.$order->number."\n".url('/receipt/'.$order->id);
-        if ($walletUrl) $caption .= "\nCustomer Wallet: {$walletUrl}";
-        if ($feedbackUrl) $caption .= "\nReview & Feedback: {$feedbackUrl}";
-        $result = $whatsapp->sendDocument($phone, $url, 'MensaSpa-Receipt-'.$order->number.'.pdf', $caption);
+        $caption = 'Your MensaSpa receipt for order '.$order->number.' is attached as a PDF. View online: '.url('/receipt/'.$order->id).'. For help call us on 07223344667.';
+        $result = $whatsapp->sendDocumentTemplate($phone, $url, 'MensaSpa-Receipt-'.$order->number.'.pdf', 'customer_pdf_receipt', 'en', ['order_number' => $order->number, 'receipt_link' => url('/receipt/'.$order->id)]);
         Message::create(['channel'=>'whatsapp','direction'=>'out','contact'=>$phone,'contact_name'=>$order->customer?->name,'customer_id'=>$order->customer_id,'order_id'=>$order->id,'event'=>'checkout_receipt','body'=>$caption,'status'=>$result['ok']?'sent':'failed','provider_ref'=>$result['ref'],'error'=>$result['error'],'sent_at'=>$result['ok']?now():null,'sent_by'=>$request->user()->id,'payload'=>['document_url'=>$url]]);
         if (!$result['ok']) return response()->json(['message'=>'WhatsApp send failed: '.$result['error']], 422);
         return response()->json(['ok'=>true,'message'=>'PDF receipt sent to WhatsApp.','wallet_url'=>$walletUrl,'feedback_url'=>$feedbackUrl]);

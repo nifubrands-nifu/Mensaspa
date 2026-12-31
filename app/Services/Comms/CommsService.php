@@ -161,7 +161,13 @@ class CommsService
                 if (! $tpl->wa_template) {
                     return null;   // outside the window only an approved template can be sent
                 }
-                $payload['template'] = ['name' => $tpl->wa_template, 'language' => $tpl->wa_language ?: $this->wa->language(), 'params' => array_map(fn ($k) => (string) ($vars[$k] ?? ''), (array) $tpl->wa_params)];
+                $paramKeys = (array) $tpl->wa_params;
+                $paramValues = array_map(fn ($k) => (string) ($vars[$k] ?? ''), $paramKeys);
+                // The already-approved booking_confirmation template uses Meta's named
+                // variable format ({{services}}, {{date}}, etc.). All new templates
+                // in the submission pack use numbered placeholders.
+                $named = $tpl->event === 'booking_confirmed' && $tpl->wa_template === 'booking_confirmation';
+                $payload['template'] = ['name' => $tpl->wa_template, 'language' => $tpl->wa_language ?: $this->wa->language(), 'params' => $named ? array_combine($paramKeys, $paramValues) : $paramValues, 'named_params' => $named];
                 $waTemplate = $tpl->wa_template;
             }
         }

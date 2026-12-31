@@ -183,49 +183,6 @@ class OperationsService
         return ['grid' => $grid, 'hours' => range($open, $close - 1)];
     }
 
-
-    /**
-     * Forward-looking booking projections for the selected date window.
-     * Revenue is expected service revenue from active/future bookings, not paid revenue.
-     * Cancelled and no-show appointments are excluded; Walk-in bookings are included
-     * when they have been entered into the appointment diary.
-     */
-    public function projections(Carbon $from, Carbon $to): array
-    {
-        $items = AppointmentItem::with(['appointment', 'service.category', 'staff', 'room.section'])
-            ->whereBetween('starts_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
-            ->whereHas('appointment', fn ($q) => $q->whereNotIn('status', ['cancelled', 'no_show']))
-            ->get();
-
-        $make = function ($key, $label) use ($items) {
-            return $items->groupBy(fn ($i) => (string) ($key($i) ?? 0))
-                ->map(function ($g, $id) use ($label) {
-                    $first = $g->first();
-                    return [
-                        'id' => $id,
-                        'name' => (string) ($label($first) ?: 'Unassigned'),
-                        'bookings' => $g->pluck('appointment_id')->unique()->count(),
-                        'services' => $g->count(),
-                        'booked_min' => (int) $g->sum('duration_min'),
-                        'expected_revenue' => (int) $g->sum('price_cents'),
-                    ];
-                })->sortByDesc('expected_revenue')->values()->all();
-        };
-
-        $total = (int) $items->sum('price_cents');
-        return [
-            'total_bookings' => $items->pluck('appointment_id')->unique()->count(),
-            'service_count' => $items->count(),
-            'booked_minutes' => (int) $items->sum('duration_min'),
-            'expected_revenue' => $total,
-            'by_staff' => $make(fn ($i) => $i->staff_id, fn ($i) => $i->staff?->name),
-            'by_room' => $make(fn ($i) => $i->room_id, fn ($i) => $i->room?->name),
-            'by_section' => $make(fn ($i) => $i->room?->section_id ?? $i->service?->section_id, fn ($i) => $i->room?->section?->name ?? $i->service?->section?->name),
-            'by_service' => $make(fn ($i) => $i->service_id, fn ($i) => $i->service?->name ?? $i->name),
-            'by_category' => $make(fn ($i) => $i->service?->category_id, fn ($i) => $i->service?->category?->name),
-        ];
-    }
-
     /** Right now, for the top of the page. */
     public function now(): array
     {

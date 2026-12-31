@@ -29,7 +29,7 @@ class OperationsController extends Controller
     {
         [$from, $to] = $this->range($request);
 
-        return view('admin.operations.index', ['from' => $from, 'to' => $to, 'sections' => $this->ops->sections($from, $to), 'rooms' => $this->ops->rooms($from, $to), 'services' => $this->ops->services($from, $to), 'staff' => $this->ops->staff($from, $to), 'now' => $this->ops->now(), 'projections' => $this->ops->projections($from, $to)]);
+        return view('admin.operations.index', ['from' => $from, 'to' => $to, 'sections' => $this->ops->sections($from, $to), 'rooms' => $this->ops->rooms($from, $to), 'services' => $this->ops->services($from, $to), 'staff' => $this->ops->staff($from, $to), 'now' => $this->ops->now()]);
     }
 
     public function section(Request $request, Section $section)

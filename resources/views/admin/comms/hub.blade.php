@@ -1,6 +1,13 @@
 @extends('layouts.admin')
 @section('heading','Communications hub')
-@section('actions')<a class="btn" href="{{ route('admin.comms.inbox') }}">Inbox @if($unread)<span class="chip chip-bad">{{ $unread }}</span>@endif</a>@perm('comms.campaigns')<a class="btn primary" href="{{ route('admin.comms.campaigns.new') }}">New campaign</a>@endperm@endsection
+@section('actions')
+<div class="comms-header-actions">
+  <a class="btn" href="{{ route('admin.comms.inbox') }}">Inbox @if($unread)<span class="chip chip-bad">{{ $unread }}</span>@endif</a>
+  @perm('comms.campaigns')
+    <a class="btn primary" href="{{ route('admin.comms.campaigns.new') }}">New campaign</a>
+  @endperm
+</div>
+@endsection
 @section('content')
 <div class="stats">
   <div class="stat"><div class="label">SMS, last 7 days</div><div class="v">{{ $sms['sent'] }}</div><div class="s">{{ $sms['delivered'] }} delivered · {{ $sms['failed'] }} failed</div>@if(!$smsOn)<div class="s"><a href="{{ route('admin.comms.settings') }}">Connect Africa's Talking</a></div>@endif</div>

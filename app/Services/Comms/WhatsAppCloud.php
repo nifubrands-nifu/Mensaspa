@@ -42,7 +42,13 @@ class WhatsAppCloud
             $payload['type'] = 'template';
             $payload['template'] = ['name' => $template['name'], 'language' => ['code' => $template['language'] ?: $this->language()]];
             if (! empty($template['params'])) {
-                $payload['template']['components'] = [['type' => 'body', 'parameters' => array_map(fn ($p) => ['type' => 'text', 'text' => mb_substr((string) $p, 0, 900) ?: '-'], array_values($template['params']))]];
+                $parameters = [];
+                foreach ($template['params'] as $key => $value) {
+                    $parameter = ['type' => 'text', 'text' => mb_substr((string) $value, 0, 900) ?: '-'];
+                    if (! empty($template['named_params']) && is_string($key)) $parameter['parameter_name'] = $key;
+                    $parameters[] = $parameter;
+                }
+                $payload['template']['components'] = [['type' => 'body', 'parameters' => $parameters]];
             }
         } else {
             $payload['type'] = 'text';
@@ -74,6 +80,31 @@ class WhatsAppCloud
         $id = $r->json('messages.0.id');
         if ($r->successful() && $id) return ['ok' => true, 'ref' => $id, 'error' => null, 'code' => null];
         return ['ok' => false, 'ref' => null, 'error' => mb_substr((string) ($r->json('error.error_data.details') ?: $r->json('error.message') ?: 'WhatsApp refused the document.'), 0, 240), 'code' => $r->json('error.code')];
+    }
+
+    /** Send a PDF through an approved Meta document-header template (works outside the 24-hour window). */
+    public function sendDocumentTemplate(string $to, string $documentUrl, string $filename, string $templateName, string $language, array $bodyParams = []): array
+    {
+        if (! $this->configured()) return ['ok' => false, 'ref' => null, 'error' => 'WhatsApp is not set up (Communications > Settings).', 'code' => null];
+        $components = [['type' => 'header', 'parameters' => [['type' => 'document', 'document' => ['link' => $documentUrl, 'filename' => $filename]]]]];
+        if ($bodyParams) {
+            $bodyParameters = [];
+            foreach ($bodyParams as $name => $value) {
+                $parameter = ['type' => 'text', 'text' => mb_substr((string) $value, 0, 900) ?: '-'];
+                if (is_string($name)) $parameter['parameter_name'] = $name;
+                $bodyParameters[] = $parameter;
+            }
+            $components[] = ['type' => 'body', 'parameters' => $bodyParameters];
+        }
+        try {
+            $r = Http::withToken($this->c['access_token'])->acceptJson()->timeout(25)->post($this->base().'/'.$this->c['phone_number_id'].'/messages', [
+                'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to, 'type' => 'template',
+                'template' => ['name' => $templateName, 'language' => ['code' => $language ?: $this->language()], 'components' => $components],
+            ]);
+        } catch (\Throwable) { return ['ok' => false, 'ref' => null, 'error' => 'No answer from WhatsApp.', 'code' => null]; }
+        $id = $r->json('messages.0.id');
+        if ($r->successful() && $id) return ['ok' => true, 'ref' => $id, 'error' => null, 'code' => null];
+        return ['ok' => false, 'ref' => null, 'error' => mb_substr((string) ($r->json('error.error_data.details') ?: $r->json('error.message') ?: 'WhatsApp refused the document template.'), 0, 240), 'code' => $r->json('error.code')];
     }
 
     /** Approved templates, for the mapping screen. */
