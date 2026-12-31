@@ -40,16 +40,27 @@ class SessionService
             }
             $svc = $item->service_id ? Service::withTrashed()->find($item->service_id) : null;
             $mins = (int) ($item->duration_min ?: $svc?->duration_min ?: 60);
-            if ($roomId) {
-                $room = Room::where('active', true)->findOrFail($roomId);
+            $aItem = $item->appointment_item_id ? AppointmentItem::with('service')->find($item->appointment_item_id) : null;
+            $roomId ??= $aItem?->room_id;
+            if ($svc && $svc->staff()->exists() && ! $svc->staff()->where('staff.id', $item->staff_id)->exists()) {
+                throw new ApiException('This therapist is not qualified for the selected service.', 'STAFF_SERVICE', 409);
+            }
+            $room = $roomId ? Room::where('active', true)->findOrFail($roomId) : null;
+            if ($svc && $room && app(AvailabilityService::class)->needsRoom($svc) && ! app(AvailabilityService::class)->roomMatchesService($svc, $room)) {
+                throw new ApiException('This room does not match the service room, room type or section requirement.', 'ROOM_SERVICE', 409);
+            }
+            if ($svc && app(AvailabilityService::class)->needsRoom($svc) && ! $room) {
+                throw new ApiException('Choose a compatible room before starting this treatment.', 'ROOM_REQUIRED', 422);
+            }
+            if ($aItem && $aItem->room_id && (int) $aItem->room_id !== (int) $room?->id) {
+                throw new ApiException('This appointment is assigned to a different room. Change the booking room first.', 'BOOKED_ROOM_MISMATCH', 409);
+            }
+            if ($room) {
                 $busy = TreatmentSession::where('room_id', $room->id)->where('status', 'running')->with('staff')->first();
                 if ($busy) {
                     throw new ApiException($room->name.' is in use ('.($busy->staff?->name ?? 'a session').' until '.$busy->planned_end_at->format('H:i').').', 'ROOM_BUSY', 409);
                 }
             }
-            $aItem = $item->appointment_item_id ? AppointmentItem::find($item->appointment_item_id) : null;
-            $roomId ??= $aItem?->room_id;
-            $room = $roomId ? Room::find($roomId) : null;
             if ($room && ! $aItem?->room_id && $item->appointment_item_id === null) {
                 // walk-in in a chosen room: nothing to compare with
             }
@@ -168,7 +179,7 @@ class SessionService
     /** Everything running now, with the countdown, for the live board and the staff phone. */
     public function live(): array
     {
-        return TreatmentSession::with(['staff', 'room.section', 'section', 'service', 'order.customer'])->where('status', 'running')->orderBy('planned_end_at')->get()->map->toLite()->all();
+        return TreatmentSession::with(['staff', 'room.section', 'section', 'service', 'order.customer', 'item.usages.product'])->where('status', 'running')->orderBy('planned_end_at')->get()->map->toLite()->all();
     }
 
     /** Scheduler: warn the therapist before time is up, and again when it is. */
