@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
 /** The gate: no paired device, no entry (except the pages that must stay public: booking, feedback, pairing). */
 class EnsureDevice
 {
-    private const PUBLIC = ['pair', 'book', 'feedback', 'up', 'sw.js', 'manifest.webmanifest', 'favicon.ico', 'robots.txt', 'css', 'js', 'brand', 'storage', 'build'];
+    private const PUBLIC = ['pair', 'book', 'feedback', 'wallet', 'up', 'sw.js', 'manifest.webmanifest', 'favicon.ico', 'robots.txt', 'css', 'js', 'brand', 'storage', 'build'];
 
     public function handle(Request $request, Closure $next)
     {

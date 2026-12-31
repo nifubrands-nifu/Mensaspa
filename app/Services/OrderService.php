@@ -94,6 +94,9 @@ class OrderService
                 throw new ApiException('That option is not available.', 'VARIANT');
             }
             $staffId ??= $o->assignee_id;
+            if ($staffId && ! $this->staffQualifiedForService((int) $staffId, $service)) {
+                throw new ApiException('This therapist is not assigned or qualified to perform '.$service->name.'.', 'STAFF_SERVICE_MISMATCH', 422);
+            }
             $price = $variant ? (int) $variant->price_cents : (int) $service->price_cents;
             if ($staffId && ! $variant) {
                 $own = DB::table('staff_services')->where('staff_id', $staffId)->where('service_id', $service->id)->value('price_cents');
@@ -149,7 +152,11 @@ class OrderService
                 }
             }
             if (array_key_exists('staff_id', $c)) {
-                $it->staff_id = $c['staff_id'] ?: null;
+                $newStaffId = $c['staff_id'] ?: null;
+                if ($it->type === 'service' && $newStaffId && $it->service_id && ! $this->staffQualifiedForService((int) $newStaffId, Service::findOrFail($it->service_id))) {
+                    throw new ApiException('This therapist is not assigned or qualified to perform this service.', 'STAFF_SERVICE_MISMATCH', 422);
+                }
+                $it->staff_id = $newStaffId;
             }
             if (array_key_exists('note', $c)) {
                 $it->note = $c['note'] ? mb_substr((string) $c['note'], 0, 250) : null;
@@ -192,6 +199,13 @@ class OrderService
     {
         return $this->edit($order, function (Order $o) use ($staffId, $applyToLines) {
             $o->assignee_id = $staffId;
+            if ($staffId) {
+                foreach ($o->items()->where('type', 'service')->get() as $line) {
+                    if ($line->service_id && ! $this->staffQualifiedForService((int) $staffId, Service::findOrFail($line->service_id))) {
+                        if ($applyToLines || ! $line->staff_id) throw new ApiException('The selected therapist is not qualified for '.$line->name.'.', 'STAFF_SERVICE_MISMATCH', 422);
+                    }
+                }
+            }
             if ($applyToLines) {
                 $o->items()->update(['staff_id' => $staffId]);
             } else {
@@ -367,5 +381,10 @@ class OrderService
         }
 
         return $this->afterPayment($o);
+    }
+    private function staffQualifiedForService(int $staffId, Service $service): bool
+    {
+        if (! \App\Models\Staff::therapists()->whereKey($staffId)->exists()) return false;
+        return ! $service->staff()->exists() || $service->staff()->where('staff.id', $staffId)->exists();
     }
 }

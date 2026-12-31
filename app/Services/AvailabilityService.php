@@ -104,6 +104,15 @@ class AvailabilityService
         return $q->orderBy('name')->get();
     }
 
+    public function roomMatchesService(Service $service, Room $room): bool
+    {
+        if (! $room->active) return false;
+        if ($service->room_id && (int) $service->room_id !== (int) $room->id) return false;
+        if ($service->section_id && (int) $service->section_id !== (int) $room->section_id) return false;
+        if ($service->room_type && $service->room_type !== $room->type) return false;
+        return $this->needsRoom($service);
+    }
+
     public function pickRoom(Service $service, Carbon $start, Carbon $end, ?int $ignoreAppointment = null): ?Room
     {
         if ($service->room_id) {
@@ -163,9 +172,10 @@ class AvailabilityService
             $dur = $this->duration($service, $variant);
             $end = $cursor->copy()->addMinutes($dur);
 
+            $qualified = $this->qualified($service, $online);
             $candidates = ! empty($w['staff_id'])
-                ? Staff::therapists()->whereKey($w['staff_id'])->get()
-                : $this->qualified($service, $online);
+                ? $qualified->where('id', (int) $w['staff_id'])->values()
+                : $qualified;
             $chosen = null;
             // prefer someone not already used earlier in this visit only when it keeps the visit simple: first free person wins
             foreach ($candidates as $c) {

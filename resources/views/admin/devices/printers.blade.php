@@ -11,7 +11,11 @@
   <label class="f"><span>Installed Windows printer</span><select name="printer_name" id="windowsPrinterName"><option value="">Discover printers on this Windows workstation…</option></select></label>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="discoverWindowsPrinters">Discover installed Windows printers</button><span class="muted" id="windowsPrinterStatus">Start the MensaSpa Windows Printer Bridge on this workstation first.</span></div>
 </div>
-<div id="macPrinterFields" style="grid-column:1/-1;display:none"><label class="f"><span>macOS CUPS printer queue name</span><input name="printer_name" id="macPrinterName" placeholder="Exact queue name from lpstat -p" value="{{ old('printer_name',$editing?->configuration['printer_name'] ?? null) }}"><small class="muted">Use the queue name shown by macOS System Settings → Printers & Scanners or `lpstat -p`. The MensaSpa Mac Cloud Agent must be configured with this same queue name.</small></label></div>
+<div id="macPrinterFields" style="grid-column:1/-1;display:none" data-current="{{ old('printer_name',$editing?->configuration['printer_name'] ?? '') }}">
+  <label class="f"><span>Installed macOS printer (CUPS)</span><select name="printer_name" id="macPrinterName"><option value="">Discover printers on this Mac…</option></select></label>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="discoverMacPrinters">Discover installed Mac printers</button><span class="muted" id="macPrinterStatus">Start the MensaSpa Mac Printer Bridge on this Mac first.</span></div>
+  <small class="muted">Select the local CUPS queue discovered by the Mac bridge; no manual queue-name typing is required.</small>
+</div>
 <div id="usbPrinterFields" style="grid-column:1/-1;display:none"><label class="f"><span>Installed USB / Windows printer queue</span><input name="printer_name" placeholder="Exact Windows printer name" value="{{ old('printer_name',$editing?->configuration['printer_name'] ?? null) }}"><small class="muted">USB direct device access is delegated to the local Windows bridge; select the printer queue name discovered in Windows.</small></label></div>
 <div id="serialFields" class="grid2" style="grid-column:1/-1;display:none"><label class="f"><span>Serial / COM port</span><input name="serial_port" placeholder="COM3" value="{{ old('serial_port',$editing?->configuration['serial_port'] ?? null) }}"></label><label class="f"><span>Baud rate</span><select name="baud_rate">@foreach([9600,19200,38400,57600,115200] as $b)<option value="{{ $b }}" @selected((int)old('baud_rate',$editing?->configuration['baud_rate'] ?? 9600)===$b)>{{ $b }}</option>@endforeach</select></label><label class="f"><span>Data bits</span><select name="serial_data_bits"><option value="8">8</option><option value="7">7</option></select></label><label class="f"><span>Parity</span><select name="serial_parity"><option>None</option><option>Odd</option><option>Even</option></select></label><label class="f"><span>Stop bits</span><select name="serial_stop_bits"><option value="1">1</option><option value="2">2</option></select></label></div>
 <label class="f"><span>Location / branch</span><input name="location" value="{{ old('location',$editing?->location) }}"></label><label class="f"><span>Department</span><input name="department" value="{{ old('department',$editing?->department) }}"></label><label class="f" style="grid-column:1/-1"><span>Notes</span><textarea name="notes">{{ old('notes',$editing?->notes) }}</textarea></label></div><button class="btn primary">{{ $editing ? 'Update printer' : 'Add printer' }}</button> @if($editing)<a class="btn" href="{{ route('admin.devices.printers') }}">Cancel</a>@endif</form></div>
@@ -26,6 +30,10 @@
   const select=document.getElementById('windowsPrinterName');
   const status=document.getElementById('windowsPrinterStatus');
   const discover=document.getElementById('discoverWindowsPrinters');
+  const macFields=document.getElementById('macPrinterFields');
+  const macSelect=document.getElementById('macPrinterName');
+  const macStatus=document.getElementById('macPrinterStatus');
+  const macDiscover=document.getElementById('discoverMacPrinters');
   function syncFields(){
     network.style.display=driver.value==='escpos_tcp'?'grid':'none';
     windows.style.display=driver.value==='windows_spooler'?'block':'none';
@@ -33,6 +41,7 @@
     document.getElementById('macPrinterFields').style.display=driver.value==='mac_cups'?'block':'none';
     document.getElementById('serialFields').style.display=driver.value==='serial'?'grid':'none';
     if(driver.value==='windows_spooler' && select.options.length===1) loadPrinters();
+    if(driver.value==='mac_cups' && macSelect.options.length===1) loadMacPrinters();
   }
   async function loadPrinters(){
     status.textContent='Connecting to the local Windows printer service…';
@@ -54,8 +63,23 @@
       if(payload.printers.length===0) status.textContent='No Windows printers were found. Install a printer in Windows first.';
     }catch(error){status.textContent='Cannot reach the local bridge. Start tools/windows-printer-bridge/Start-MensaSpa-PrinterBridge.bat. '+error.message;}
   }
+  async function loadMacPrinters(){
+    macStatus.textContent='Connecting to the local macOS CUPS printer bridge…';
+    try{
+      const response=await fetch(bridge+'/printers',{method:'GET',cache:'no-store'});
+      if(!response.ok) throw new Error('Printer service returned HTTP '+response.status);
+      const payload=await response.json();
+      if(!payload.ok || !Array.isArray(payload.printers)) throw new Error(payload.error||'Invalid Mac printer service response.');
+      const current=macFields.dataset.current||macSelect.value;
+      macSelect.innerHTML='<option value="">Select an installed Mac printer</option>';
+      payload.printers.forEach(p=>{const name=typeof p==='string'?p:p.name;if(!name)return;const option=document.createElement('option');option.value=name;option.textContent=name;if(name===current)option.selected=true;macSelect.appendChild(option);});
+      macStatus.textContent=payload.printers.length+' installed Mac printer(s) found.';
+      if(payload.printers.length===0)macStatus.textContent='No CUPS printers found. Add a printer in macOS System Settings first.';
+    }catch(error){macStatus.textContent='Cannot reach Mac bridge. Start tools/mac-printer-bridge/Start-MensaSpa-PrinterBridge.command and ensure it uses this site origin. '+error.message;}
+  }
   if(driver){driver.addEventListener('change',syncFields);syncFields();}
   if(discover)discover.addEventListener('click',loadPrinters);
+  if(macDiscover)macDiscover.addEventListener('click',loadMacPrinters);
   document.querySelectorAll('.js-serial-test').forEach(button=>button.addEventListener('click',async()=>{
     button.disabled=true;button.textContent='Testing COM…';
     try{const response=await fetch(bridge+'/serial-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({serial_port:button.dataset.port,baud_rate:Number(button.dataset.baud)})});const payload=await response.json().catch(()=>({}));if(!response.ok||!payload.ok)throw new Error(payload.error||('Bridge returned HTTP '+response.status));alert(payload.message+' Physical output is not confirmed.');}catch(error){alert('Serial printer test failed: '+error.message);}finally{button.disabled=false;button.textContent='Test COM';}

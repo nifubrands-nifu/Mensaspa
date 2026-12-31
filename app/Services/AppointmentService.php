@@ -131,7 +131,7 @@ class AppointmentService
             $service = \App\Models\Service::where('active', true)->find($w['service_id']);
             $variant = ! empty($w['variant_id']) ? \App\Models\ServiceVariant::find($w['variant_id']) : null;
             $staff = ! empty($w['staff_id']) ? Staff::therapists()->find($w['staff_id']) : null;
-            if (! $service || ! $staff) {
+            if (! $service || ! $staff || ! $this->availability->qualified($service)->contains('id', $staff->id)) {
                 return null;
             }
             $start = Carbon::parse($times[$i]);
@@ -167,10 +167,11 @@ class AppointmentService
                 $e = $it->ends_at->copy()->addMinutes($delta);
                 $sid = ($idx === 0 && $staffId) ? $staffId : $it->staff_id;
                 $staff = Staff::therapists()->find($sid);
-                if (! $staff || ! $this->availability->staffFree($staff, $s, $e, $a->id, false)) {
+                if (! $staff || ! $this->availability->qualified($it->service)->contains('id', $staff->id) || ! $this->availability->staffFree($staff, $s, $e, $a->id, false)) {
                     throw new ApiException('That time clashes with another booking or time off.', 'SLOT_TAKEN', 409);
                 }
-                if ($it->room_id && ! $this->availability->roomFree(\App\Models\Room::find($it->room_id), $s, $e, $a->id)) {
+                $room = $it->room_id ? \App\Models\Room::find($it->room_id) : null;
+                if ($this->availability->needsRoom($it->service) && (! $room || ! $this->availability->roomMatchesService($it->service, $room) || ! $this->availability->roomFree($room, $s, $e, $a->id))) {
                     throw new ApiException('The room is taken at that time.', 'ROOM_TAKEN', 409);
                 }
             }

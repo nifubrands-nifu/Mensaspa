@@ -73,6 +73,13 @@ class CommissionService
         DB::transaction(function () use ($order, $nets, $taxOn, $inclusive, $taxRate, $basis, $when) {
             $weights = []; // staff_id => net value of the lines they served (for tip and service charge shares)
             foreach ($order->items as $it) {
+                if ($it->type === 'service' && $it->staff_id && $it->service_id) {
+                    $service = Service::withTrashed()->find($it->service_id);
+                    $assigned = $service && $service->staff()->exists();
+                    if ($assigned && ! $service->staff()->where('staff.id', $it->staff_id)->exists()) {
+                        throw new \App\Exceptions\ApiException('Commission cannot be accrued: assigned therapist is not qualified for '.$it->name.'.', 'STAFF_SERVICE_MISMATCH', 422);
+                    }
+                }
                 if (! $it->staff_id) {
                     continue;
                 }
