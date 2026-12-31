@@ -45,7 +45,7 @@ class CustomerExperienceBrandingController extends Controller
         $old = Settings::get($key);
         if ($old && str_starts_with($old, '/storage/')) Storage::disk('public')->delete(substr($old, 9));
         $path = $request->file('asset')->store('spa-branding/customer-experience', 'public');
-        Settings::set($key, '/storage/'.$path);
+        Settings::set($key, Storage::disk('public')->url($path));
         return back()->with('status', 'Branding image uploaded.');
     }
 

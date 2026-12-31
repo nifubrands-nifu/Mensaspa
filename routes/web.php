@@ -162,6 +162,11 @@ Route::get('/receipt/{order}/whatsapp-pdf/{file}', [Pos\WhatsAppReceiptControlle
     Route::prefix('admin')->name('admin.')->middleware('adminnet', 'perm:reports.view|services.manage|staff.manage|attendance.manage|inventory.manage|expenses.manage|customers.manage|settings.manage|payroll.manage')->group(function () {
         Route::get('/', [Admin\DashboardController::class, 'index'])->name('home');
 
+        Route::get('bulk-data', [Admin\BulkDataController::class, 'index'])->name('bulk-data')->middleware('perm:services.manage|staff.manage|inventory.manage|customers.manage|payroll.manage');
+        Route::get('bulk-data/{type}/template', [Admin\BulkDataController::class, 'template'])->name('bulk-data.template')->middleware('perm:services.manage|staff.manage|inventory.manage|customers.manage|payroll.manage');
+        Route::get('bulk-data/{type}/export', [Admin\BulkDataController::class, 'export'])->name('bulk-data.export')->middleware('perm:services.manage|staff.manage|inventory.manage|customers.manage|payroll.manage');
+        Route::post('bulk-data/{type}/import', [Admin\BulkDataController::class, 'import'])->name('bulk-data.import')->middleware('perm:services.manage|staff.manage|inventory.manage|customers.manage|payroll.manage');
+
         Route::middleware('perm:roles.manage')->group(function () {
             Route::get('access', [Admin\AccessController::class, 'index'])->name('access');
             Route::get('access/roles/create', [Admin\AccessController::class, 'create'])->name('access.create');

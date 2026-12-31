@@ -10,9 +10,10 @@
     'Purchasing' => [['admin.purchasing','Purchase orders','purchasing.view'],['admin.purchasing.reorder','Reorder suggestions','purchasing.view'],['admin.purchasing.direct','Receive goods','purchasing.receive'],['admin.purchasing.bills','Supplier bills','purchasing.view']],
     'Stock' => [['admin.inventory','Inventory','inventory.manage'],['admin.stocktake','Stock counts','stock.take'],['admin.resource.index:products','Products','inventory.manage'],['admin.resource.index:suppliers','Suppliers','inventory.manage']],
     'Loyalty' => [['admin.loyalty','Programme','loyalty.manage'],['admin.resource.index:loyalty-tiers','Tiers','loyalty.manage'],['admin.gift-cards','Gift cards','customers.manage'],['admin.customer-experience-branding','Wallet & gift card designer','settings.manage']],
-    'Tools' => [['admin.settings','Portal branding','settings.manage'],['admin.settings','Receipt Template Editor','settings.manage'],['admin.devices.printers','Printer Setup','settings.manage'],['admin.devices.attendance','Time attendance devices','attendance.manage']],
+    'Tools' => [['admin.bulk-data','Bulk import / export','services.manage|staff.manage|inventory.manage|customers.manage|payroll.manage'],['admin.settings','Portal branding','settings.manage'],['admin.settings','Receipt Template Editor','settings.manage'],['admin.devices.printers','Printer Setup','settings.manage'],['admin.devices.attendance','Time attendance devices','attendance.manage']],
     'System' => [['admin.settings','Settings','settings.manage'],['admin.payments','Payments','payments.configure'],['admin.etims','KRA eTIMS','etims.view'],['admin.payment-log','Payment log','payments.configure'],['admin.mpesa','M-Pesa paybill payments','mpesa.reconcile'],['admin.access','Access and roles','roles.manage'],['admin.devices','Paired devices','devices.manage'],['admin.audit','Audit trail','audit.view'],['admin.help','Help',null]],
   ];
+  if (auth()->user()?->role === 'owner') { $nav['System'][] = ['admin.data-cleanup','Owner data cleanup',null]; }
 ?>
 <div class="shell">
   <aside class="side" id="side">
