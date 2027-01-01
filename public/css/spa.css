@@ -257,3 +257,113 @@ body.sale-body{overflow:hidden;background:var(--navy-950)}
 .login__hero--image{padding:0;min-height:520px;position:relative;overflow:hidden}.login__hero--image .login__hero-image{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center}
 .login__hero--image::after{display:none}
 @media(max-width:900px){.login__hero--image{min-height:220px;flex:0 0 220px;padding:0}}
+
+
+/* ---- admin sidebar consistency patch ----
+   Keep the collapsible navigation presentation consistent across browsers.
+   All rules are scoped to the admin sidebar to avoid affecting other details/summary elements.
+*/
+.side details.side-group {
+    display: block;
+    width: 100%;
+    margin: 5px 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: transparent;
+}
+
+.side details.side-group > summary {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    margin: 0;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: rgba(219,242,252,.68);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 750;
+    line-height: 1.35;
+    letter-spacing: .12em;
+    text-align: left;
+    text-transform: uppercase;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.side details.side-group > summary::marker,
+.side details.side-group > summary::-webkit-details-marker {
+    display: none !important;
+    content: "";
+}
+
+.side details.side-group > summary:hover,
+.side details.side-group[open] > summary {
+    background: rgba(255,255,255,.055);
+    color: #fff;
+}
+
+.side details.side-group > summary .side-chevron {
+    display: inline-block;
+    flex: 0 0 auto;
+    margin-left: auto;
+    font-size: 16px;
+    line-height: 1;
+    transition: transform .18s ease;
+}
+
+.side details.side-group[open] > summary .side-chevron {
+    transform: rotate(180deg);
+}
+
+.side details.side-group > .side-group__items {
+    display: block;
+    margin: 0 0 0 10px;
+    padding: 3px 0 7px 9px;
+    border-left: 1px solid rgba(219,242,252,.13);
+}
+
+.side details.side-group:not([open]) > .side-group__items {
+    display: none;
+}
+
+.side details.side-group > .side-group__items > a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 34px;
+    margin: 2px 0;
+    padding: 8px 11px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--sage-500);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+    text-decoration: none;
+    text-transform: none;
+}
+
+.side details.side-group > .side-group__items > a:hover {
+    background: rgba(255,255,255,.07);
+}
+
+.side details.side-group > .side-group__items > a.on {
+    background: var(--pink);
+    color: var(--navy-950);
+    font-weight: 700;
+}

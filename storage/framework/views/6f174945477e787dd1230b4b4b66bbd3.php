@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#072D59">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/spa.css">
+<link rel="stylesheet" href="<?php echo e(asset('css/spa.css')); ?>?v=<?php echo e(filemtime(public_path('css/spa.css'))); ?>">
 <?php echo $__env->yieldPushContent('head'); ?>
 </head>
 <body class="<?php echo $__env->yieldContent('bodyclass'); ?>">
